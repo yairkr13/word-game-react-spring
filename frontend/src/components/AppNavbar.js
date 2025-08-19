@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { toastBus } from "./ToastCenter";
 
 export default function AppNavbar() {
-    const [hasNick, setHasNick] = useState(!!sessionStorage.getItem("nickname"));
+    const location = useLocation();
+    const inGame = location.pathname.startsWith("/game"); // רק בעמוד המשחק
 
+    // נשמר כדי לאפשר הודעה מותאמת אם לוחצים כשהוא כבוי (לא חובה nickname כאן)
+    const [hasNick, setHasNick] = useState(!!sessionStorage.getItem("nickname"));
     useEffect(() => {
         const onChange = () => setHasNick(!!sessionStorage.getItem("nickname"));
         window.addEventListener("nickname-changed", onChange);
@@ -39,24 +42,25 @@ export default function AppNavbar() {
                 <div id="mainNav" className="collapse navbar-collapse">
                     <ul className="navbar-nav ms-auto gap-lg-1">
                         <li className="nav-item">
-                            <NavLink className={linkClass} to="/">
-                                🏠 Home
-                            </NavLink>
+                            <NavLink className={linkClass} to="/">🏠 Home</NavLink>
                         </li>
 
                         <li className="nav-item">
                             <NavLink
                                 className={({ isActive }) =>
-                                    `nav-link${isActive ? " active" : ""}${!hasNick ? " disabled" : ""}`
+                                    `nav-link${isActive ? " active" : ""}${!inGame ? " disabled" : ""}`
                                 }
                                 to="/game"
-                                aria-disabled={!hasNick}
-                                tabIndex={!hasNick ? -1 : undefined}
+                                aria-disabled={!inGame}
+                                tabIndex={!inGame ? -1 : undefined}
                                 onClick={(e) => {
-                                    if (!hasNick) {
+                                    if (!inGame) {
                                         e.preventDefault();
+                                        // הודעה נעימה: מתחילים משחק חדש רק דרך Home
                                         toastBus.show(
-                                            "Start from Home: enter nickname & category first.",
+                                            hasNick
+                                                ? "To start a new round, go to Home and choose a category."
+                                                : "Start from Home: enter nickname & category first.",
                                             "warning"
                                         );
                                     }
@@ -67,21 +71,15 @@ export default function AppNavbar() {
                         </li>
 
                         <li className="nav-item">
-                            <NavLink className={linkClass} to="/leaderboard">
-                                🏆 Leaderboard
-                            </NavLink>
+                            <NavLink className={linkClass} to="/leaderboard">🏆 Leaderboard</NavLink>
                         </li>
 
                         <li className="nav-item">
-                            <NavLink className={linkClass} to="/admin">
-                                🛠️ Admin
-                            </NavLink>
+                            <NavLink className={linkClass} to="/admin">🛠️ Admin</NavLink>
                         </li>
 
                         <li className="nav-item">
-                            <NavLink className={linkClass} to="/about">
-                                ℹ️ About
-                            </NavLink>
+                            <NavLink className={linkClass} to="/about">ℹ️ About</NavLink>
                         </li>
                     </ul>
                 </div>

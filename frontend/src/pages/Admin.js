@@ -2,10 +2,19 @@ import React, { useEffect, useState } from "react";
 import { toastBus } from "../components/ToastCenter";
 
 // קטגוריות (localStorage זמני עד backend)
-import { getAll as getCategories, add as addCategory, remove as removeCategory } from "../services/localCategories";
+import {
+    getAll as getCategories,
+    add as addCategory,
+    remove as removeCategory,
+} from "../services/localCategories";
 
 // מילים לפי קטגוריה (localStorage זמני עד backend)
-import { listWords, addWord, removeWord, removeCategory as removeWordsByCategory } from "../services/localWords";
+import {
+    listWords,
+    addWord,
+    removeWord,
+    removeCategory as removeWordsByCategory,
+} from "../services/localWords";
 
 const AZ = /^[a-z]+$/i;
 
@@ -17,10 +26,7 @@ export default function Admin() {
     function refreshCategories() {
         setCategories(getCategories());
     }
-
-    useEffect(() => {
-        refreshCategories();
-    }, []);
+    useEffect(() => { refreshCategories(); }, []);
 
     function onAddCategory(e) {
         e.preventDefault();
@@ -29,7 +35,6 @@ export default function Admin() {
         if (name.length < 2 || name.length > 20 || !AZ.test(name)) {
             return toastBus.show("Category must be 2–20 letters (A–Z).", "warning");
         }
-
         const { ok, error } = addCategory(name);
         if (!ok) return toastBus.show(error || "Failed to add category.", "warning");
 
@@ -39,8 +44,7 @@ export default function Admin() {
     }
 
     function onDeleteCategory(cat) {
-        // מוחקים גם את המילים של הקטגוריה
-        removeWordsByCategory(cat);
+        removeWordsByCategory(cat);   // מוחק גם את המילים של הקטגוריה
         removeCategory(cat);
         if (selected === cat) {
             setSelected("");
@@ -55,14 +59,14 @@ export default function Admin() {
     const [words, setWords] = useState([]);
     const [newWord, setNewWord] = useState("");
     const [newHint, setNewHint] = useState("");
+    const [loadingList, setLoadingList] = useState(false);
 
-    // בכל שינוי קטגוריה נבחרת – טען מילים שלה
     useEffect(() => {
-        if (!selected) {
-            setWords([]);
-            return;
-        }
-        setWords(listWords(selected));
+        if (!selected) { setWords([]); return; }
+        setLoadingList(true);
+        const data = listWords(selected);
+        setWords(Array.isArray(data) ? data : []);
+        setLoadingList(false);
     }, [selected]);
 
     function onAddWord(e) {
@@ -75,9 +79,7 @@ export default function Admin() {
         if (w.length < 2 || w.length > 20 || !AZ.test(w)) {
             return toastBus.show("Word must be 2–20 letters (A–Z).", "warning");
         }
-        if (!h) {
-            return toastBus.show("Hint is required.", "warning");
-        }
+        if (!h) return toastBus.show("Hint is required.", "warning");
 
         const { ok, error } = addWord(selected, w, h);
         if (!ok) return toastBus.show(error || "Failed to add word.", "warning");
@@ -94,49 +96,74 @@ export default function Admin() {
         toastBus.show("Word removed.", "success");
     }
 
+    const countFor = (c) => {
+        try { return listWords(c)?.length || 0; } catch { return 0; }
+    };
+
     return (
-        <div className="row g-3">
-            {/* בלוק ניהול קטגוריות */}
-            <div className="col-md-6">
-                <div className="card shadow-sm h-100">
+        <div className="row g-4">
+            {/* קטגוריות */}
+            <div className="col-lg-5">
+                <div className="card border-0 shadow-sm rounded-4 h-100">
+                    <div className="card-header bg-transparent border-bottom">
+                        <h5 className="m-0 d-flex align-items-center gap-2">
+                            <span>📁</span> <span>Categories</span>
+                        </h5>
+                    </div>
+
                     <div className="card-body">
-                        <h5 className="card-title mb-3">Add Category</h5>
-                        <form className="row g-2" onSubmit={onAddCategory}>
+                        {/* הוספת קטגוריה */}
+                        <form className="row g-2 align-items-stretch" onSubmit={onAddCategory}>
                             <div className="col-8">
-                                <input
-                                    className="form-control"
-                                    placeholder="e.g. animals"
-                                    value={newCategory}
-                                    onChange={(e) => setNewCategory(e.target.value)}
-                                    maxLength={20}
-                                />
-                                <div className="form-text">Letters A–Z only, 2–20 chars.</div>
+                                <div className="input-group">
+                                    <span className="input-group-text">A–Z</span>
+                                    <input
+                                        className="form-control"
+                                        placeholder="Add Category (2–20)"
+                                        value={newCategory}
+                                        onChange={(e) => setNewCategory(e.target.value)}
+                                        maxLength={20}
+                                    />
+                                </div>
+                                <div className="form-text">Letters only. Stored lowercase.</div>
                             </div>
-                            <div className="col-4 d-grid">
-                                <button className="btn btn-primary" type="submit">Add</button>
+                            <div className="col-4 d-grid align-self-start">
+                                <button className="btn btn-success" type="submit">Add</button>
                             </div>
                         </form>
 
                         <hr className="my-4" />
 
-                        <h5 className="card-title mb-3">Categories</h5>
+                        {/* רשימת קטגוריות */}
                         {categories.length === 0 ? (
-                            <div className="text-muted">No categories yet.</div>
+                            <div className="alert alert-light border mb-0">
+                                No categories yet. Add one above.
+                            </div>
                         ) : (
                             <ul className="list-group">
                                 {categories.map((c) => (
-                                    <li key={c} className="list-group-item d-flex justify-content-between align-items-center">
-                                        {c}
+                                    <li
+                                        key={c}
+                                        className="list-group-item d-flex justify-content-between align-items-center"
+                                    >
+                                        <div className="d-flex align-items-center gap-2">
+                                            <span className="text-capitalize">{c}</span>
+                                            <span className="badge rounded-pill text-bg-secondary">{countFor(c)}</span>
+                                        </div>
                                         <div className="btn-group">
                                             <button
-                                                className="btn btn-sm btn-outline-secondary"
+                                                type="button"
+                                                className={`btn btn-sm btn-outline-secondary ${selected === c ? "active" : ""}`}
                                                 onClick={() => setSelected(c)}
+                                                title="Manage words in this category"
                                             >
                                                 Manage
                                             </button>
                                             <button
+                                                type="button"
                                                 className="btn btn-sm btn-outline-danger"
                                                 onClick={() => onDeleteCategory(c)}
+                                                title="Delete category and its words"
                                             >
                                                 Delete
                                             </button>
@@ -149,81 +176,109 @@ export default function Admin() {
                 </div>
             </div>
 
-            {/* בלוק ניהול מילים לפי קטגוריה */}
-            <div className="col-md-6">
-                <div className="card shadow-sm h-100">
-                    <div className="card-body">
-                        <h5 className="card-title mb-3">
-                            Manage Words {selected ? <span className="badge text-bg-secondary ms-2">{selected}</span> : null}
+            {/* מילים */}
+            <div className="col-lg-7">
+                <div className="card border-0 shadow-sm rounded-4 h-100">
+                    <div className="card-header bg-transparent border-bottom">
+                        <h5 className="m-0 d-flex align-items-center gap-2">
+                            <span>📝</span> <span>Manage Words</span>
+                            {selected && (
+                                <span className="badge text-bg-light border ms-2 text-capitalize">
+                  {selected}
+                </span>
+                            )}
                         </h5>
+                    </div>
 
+                    <div className="card-body">
                         {/* בחירת קטגוריה */}
-                        <div className="row g-2 align-items-end mb-2">
-                            <div className="col-md-6">
-                                <label className="form-label">Category</label>
+                        <div className="row g-2 mb-2">
+                            <div className="col-sm-6">
+                                <label className="form-label mb-1">Category</label>
                                 <select
                                     className="form-select"
                                     value={selected}
                                     onChange={(e) => setSelected(e.target.value)}
                                 >
                                     <option value="">Choose…</option>
-                                    {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                                    {categories.map((c) => (
+                                        <option key={c} value={c}>{c}</option>
+                                    ))}
                                 </select>
                             </div>
                         </div>
 
-                        {/* הוספת מילה + hint */}
-                        <form className="row g-2 align-items-end" onSubmit={onAddWord}>
+                        {/* הוספת מילה + רמז */}
+                        <form className="row g-2 align-items-stretch" onSubmit={onAddWord}>
                             <div className="col-md-5">
-                                <label className="form-label">Word (A–Z, 2–20)</label>
                                 <input
                                     className="form-control"
                                     value={newWord}
                                     onChange={(e) => setNewWord(e.target.value)}
                                     maxLength={20}
-                                    placeholder="e.g. tiger"
+                                    placeholder="Word (A–Z, 2–20)"
                                     disabled={!selected}
                                 />
                             </div>
                             <div className="col-md-5">
-                                <label className="form-label">Hint (required)</label>
                                 <input
                                     className="form-control"
                                     value={newHint}
                                     onChange={(e) => setNewHint(e.target.value)}
                                     maxLength={80}
-                                    placeholder="e.g. big cat"
+                                    placeholder="Hint (required)"
                                     disabled={!selected}
                                 />
                             </div>
                             <div className="col-md-2 d-grid">
-                                <button className="btn btn-primary" type="submit" disabled={!selected}>Add</button>
+                                <button className="btn btn-success" type="submit" disabled={!selected}>
+                                    Add
+                                </button>
                             </div>
                         </form>
 
-                        <hr className="my-4" />
+                        <hr className="my-3" />
 
                         {/* רשימת מילים */}
-                        {selected ? (
-                            words.length === 0 ? (
-                                <div className="text-muted">No words yet.</div>
-                            ) : (
-                                <ul className="list-group">
-                                    {words.map(({ word, hint }) => (
-                                        <li key={word} className="list-group-item d-flex justify-content-between align-items-start">
-                                            <div>
-                                                <div className="fw-semibold text-uppercase">{word}</div>
-                                                <div className="text-muted small">Hint: {hint || <em>(none)</em>}</div>
-                                            </div>
-                                            <button className="btn btn-sm btn-outline-danger" onClick={() => onDeleteWord(word)}>
-                                                Delete
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )
+                        {!selected ? (
+                            <div className="alert alert-light border mb-0">
+                                Choose a category to view its words.
+                            </div>
+                        ) : loadingList ? (
+                            <div className="d-flex align-items-center gap-2">
+                                <div className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
+                                <span>Loading words…</span>
+                            </div>
+                        ) : words.length === 0 ? (
+                            <div className="alert alert-light border mb-0">No words yet.</div>
                         ) : (
-                            <div className="text-muted">Choose a category to view its words.</div>
+                            <div className="table-responsive">
+                                <table className="table table-sm table-hover align-middle mb-0">
+                                    <thead>
+                                    <tr>
+                                        <th style={{ width: "25%" }}>Word</th>
+                                        <th>Hint</th>
+                                        <th style={{ width: "1px" }}></th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {words.map(({ word, hint }) => (
+                                        <tr key={word}>
+                                            <td className="text-uppercase fw-semibold">{word}</td>
+                                            <td className="text-muted">{hint || <em>(none)</em>}</td>
+                                            <td className="text-end">
+                                                <button
+                                                    className="btn btn-sm btn-outline-danger"
+                                                    onClick={() => onDeleteWord(word)}
+                                                >
+                                                    Delete
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         )}
                     </div>
                 </div>

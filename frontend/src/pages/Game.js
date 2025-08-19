@@ -17,7 +17,7 @@ export default function Game() {
     const category = query.get("category") || "";
     const nickname = sessionStorage.getItem("nickname") || "";
 
-    // אל תקרא navigate ברנדר — רק ב-effect
+    // בדיקות רק ב-effect (לא ברנדר)
     useEffect(() => {
         if (!nickname) {
             toastBus.show("Nickname is missing. Please start from Home.", "warning");
