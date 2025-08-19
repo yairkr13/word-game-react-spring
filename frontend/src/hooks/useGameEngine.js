@@ -2,40 +2,38 @@ import { useEffect, useRef, useState } from "react";
 import { toastBus } from "../components/ToastCenter";
 import { pickRandomByCategory } from "../services/localWords";
 
-function buildMask(word) {
-    return word.split("").map(() => "_").join(" ");
-}
-function isSolved(mask, word) {
-    return mask.split(" ").join("") === word;
-}
+function buildMask(word) { return word.split("").map(() => "_").join(" "); }
+function isSolved(mask, word) { return mask.split(" ").join("") === word; }
 
 export default function useGameEngine({ nickname, category, onLeave }) {
     const [seconds, setSeconds] = useState(0);
     const [attempts, setAttempts] = useState(0);
     const [hintUsed, setHintUsed] = useState(false);
 
-    const [secretWord, setSecretWord] = useState(""); // UPPERCASE
-    const [revealed, setRevealed] = useState("");    // "_ _ _"
-    const [status, setStatus] = useState("playing"); // playing | won | lost (בינתיים לא משתמשים ב-lost)
+    const [secretWord, setSecretWord] = useState("");
+    const [revealed, setRevealed] = useState("");
+    const [status, setStatus] = useState("playing");
     const [hint, setHint] = useState("");
 
     const inputRef = useRef(null);
 
-    // טיימר
+// ✅ החדש — מריץ רק בזמן משחק, נעצר אוטומטית כשמנצחים/מפסידים
     useEffect(() => {
+        if (status !== "playing") return;
         const t = setInterval(() => setSeconds(s => s + 1), 1000);
         return () => clearInterval(t);
-    }, []);
+    }, [status]);
 
-    // פתיחת סשן משחק והגרלת מילה
+    // התחלת משחק — תלוּי רק ב-nickname/category (לא onLeave!)
     useEffect(() => {
-        if (!nickname || !category) return; // בדיקות נעשות בקונטיינר, כאן רק הגנה
+        if (!nickname || !category) return;
         const chosen = pickRandomByCategory(category);
         if (!chosen) {
             toastBus.show("No words found for this category. Please choose another.", "danger");
-            onLeave?.(); // חזרה למסך הבית
+            onLeave?.();
             return;
         }
+
         const w = String(chosen.word || "").toUpperCase();
         setSecretWord(w);
         setHint(chosen.hint || "");
@@ -44,13 +42,13 @@ export default function useGameEngine({ nickname, category, onLeave }) {
         setAttempts(0);
         setHintUsed(false);
         setSeconds(0);
+
         if (inputRef.current) {
             inputRef.current.value = "";
             inputRef.current.focus();
         }
-    }, [nickname, category, onLeave]);
+    }, [nickname, category]); // <<< כאן התיקון
 
-    // לוגיקת ניחוש
     function revealFor(guessRaw) {
         const word = secretWord.toUpperCase();
         const baseMask = revealed || buildMask(word);
@@ -61,19 +59,14 @@ export default function useGameEngine({ nickname, category, onLeave }) {
 
         if (guess.length === 1) {
             const g = guess.toUpperCase();
-            for (let i = 0; i < word.length; i++) {
-                if (word[i] === g) maskArr[i] = g;
-            }
+            for (let i = 0; i < word.length; i++) if (word[i] === g) maskArr[i] = g;
             const joined = maskArr.join(" ");
             setRevealed(joined);
             if (isSolved(joined, word)) setStatus("won");
         } else {
-            // ניחוש מילה שלמה
             if (guess.toUpperCase() === word) {
                 setRevealed(word.split("").join(" "));
                 setStatus("won");
-            } else {
-                // כאן אפשר להוסיף ספירת טעויות/חיים אם תרצה
             }
         }
     }
@@ -111,16 +104,14 @@ export default function useGameEngine({ nickname, category, onLeave }) {
 
     function handleLeave() {
         sessionStorage.removeItem("nickname");
+        window.dispatchEvent(new Event("nickname-changed"));
         onLeave?.();
     }
 
     return {
-        // state
         seconds, attempts, hintUsed,
         secretWord, revealed, status, hint,
-        // refs
         inputRef,
-        // actions
         handleGuess, handleHint, handleLeave,
     };
 }

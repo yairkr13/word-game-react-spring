@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useEffect, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toastBus } from "../components/ToastCenter";
 import useGameEngine from "../hooks/useGameEngine";
@@ -17,15 +17,20 @@ export default function Game() {
     const category = query.get("category") || "";
     const nickname = sessionStorage.getItem("nickname") || "";
 
-    // בדיקות בסיסיות לפני טעינת ההוק (כדי למנוע שימוש מיותר)
-    if (!nickname) {
-        toastBus.show("Nickname is missing. Please start from Home.", "warning");
-        navigate("/");
-    }
-    if (!category) {
-        toastBus.show("Category is missing. Please choose one.", "warning");
-        navigate("/");
-    }
+    // אל תקרא navigate ברנדר — רק ב-effect
+    useEffect(() => {
+        if (!nickname) {
+            toastBus.show("Nickname is missing. Please start from Home.", "warning");
+            navigate("/");
+            return;
+        }
+        if (!category) {
+            toastBus.show("Category is missing. Please choose one.", "warning");
+            navigate("/");
+        }
+    }, [nickname, category, navigate]);
+
+    const goHome = useCallback(() => navigate("/"), [navigate]);
 
     const {
         seconds, attempts, hintUsed,
@@ -35,7 +40,7 @@ export default function Game() {
     } = useGameEngine({
         nickname,
         category,
-        onLeave: () => navigate("/"),
+        onLeave: goHome, // פונקציה יציבה
     });
 
     return (
@@ -46,7 +51,6 @@ export default function Game() {
                 seconds={seconds}
                 attempts={attempts}
             />
-
             <div className="col-12">
                 <GuessPanel
                     revealed={revealed}
@@ -57,8 +61,8 @@ export default function Game() {
                     onGuess={handleGuess}
                     onHint={handleHint}
                     onLeave={handleLeave}
+                    secretWord={secretWord}
                 />
-
                 {status !== "playing" && (
                     <div className="alert alert-success mt-3 mb-0 text-center">
                         {status === "won"
