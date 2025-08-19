@@ -1,0 +1,190 @@
+import React, { useEffect, useState } from "react";
+import { toastBus } from "../components/ToastCenter";
+
+// קטגוריות (localStorage זמני עד backend)
+import { getAll as getCategories, add as addCategory, remove as removeCategory } from "../services/localCategories";
+
+// מילים לפי קטגוריה (localStorage זמני עד backend)
+import { listWords, addWord, removeWord } from "../services/localWords";
+
+export default function Admin() {
+    // --- קטגוריות ---
+    const [categories, setCategories] = useState([]);
+    const [newCategory, setNewCategory] = useState("");
+
+    function refreshCategories() {
+        setCategories(getCategories());
+    }
+
+    useEffect(() => {
+        refreshCategories();
+    }, []);
+
+    function onAddCategory(e) {
+        e.preventDefault();
+        const { ok, error } = addCategory(newCategory);
+        if (!ok) return toastBus.show(error, "warning");
+        setNewCategory("");
+        refreshCategories();
+        toastBus.show("Category added.", "success");
+    }
+
+    function onDeleteCategory(cat) {
+        removeCategory(cat);
+        // אם מוחקים את הקטגוריה הנבחרת – ננקה בחירה
+        if (selected === cat) {
+            setSelected("");
+            setWords([]);
+        }
+        refreshCategories();
+        toastBus.show("Category removed.", "success");
+    }
+
+    // --- מילים לפי קטגוריה ---
+    const [selected, setSelected] = useState("");
+    const [words, setWords] = useState([]);
+    const [newWord, setNewWord] = useState("");
+
+    // בכל שינוי קטגוריה נבחרת – טען מילים שלה
+    useEffect(() => {
+        if (!selected) { setWords([]); return; }
+        setWords(listWords(selected));
+    }, [selected]);
+
+    function onAddWord(e) {
+        e.preventDefault();
+        if (!selected) return toastBus.show("Choose a category first.", "warning");
+        const { ok, error } = addWord(selected, newWord);
+        if (!ok) return toastBus.show(error, "warning");
+        setNewWord("");
+        setWords(listWords(selected));
+        toastBus.show("Word added.", "success");
+    }
+
+    function onDeleteWord(w) {
+        removeWord(selected, w);
+        setWords(listWords(selected));
+        toastBus.show("Word removed.", "success");
+    }
+
+    return (
+        <div className="row g-3">
+            {/* בלוק ניהול קטגוריות */}
+            <div className="col-md-6">
+                <div className="card shadow-sm h-100">
+                    <div className="card-body">
+                        <h5 className="card-title mb-3">Add Category</h5>
+                        <form className="row g-2" onSubmit={onAddCategory}>
+                            <div className="col-8">
+                                <input
+                                    className="form-control"
+                                    placeholder="e.g. Animals"
+                                    value={newCategory}
+                                    onChange={(e) => setNewCategory(e.target.value)}
+                                    maxLength={20}
+                                />
+                                <div className="form-text">Letters A–Z only, 2–20 chars.</div>
+                            </div>
+                            <div className="col-4 d-grid">
+                                <button className="btn btn-primary" type="submit">Add</button>
+                            </div>
+                        </form>
+
+                        <hr className="my-4" />
+
+                        <h5 className="card-title mb-3">Categories</h5>
+                        {categories.length === 0 ? (
+                            <div className="text-muted">No categories yet.</div>
+                        ) : (
+                            <ul className="list-group">
+                                {categories.map((c) => (
+                                    <li key={c} className="list-group-item d-flex justify-content-between align-items-center">
+                                        {c}
+                                        <div className="btn-group">
+                                            <button
+                                                className="btn btn-sm btn-outline-secondary"
+                                                onClick={() => setSelected(c)}
+                                            >
+                                                Manage
+                                            </button>
+                                            <button
+                                                className="btn btn-sm btn-outline-danger"
+                                                onClick={() => onDeleteCategory(c)}
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* בלוק ניהול מילים לפי קטגוריה */}
+            <div className="col-md-6">
+                <div className="card shadow-sm h-100">
+                    <div className="card-body">
+                        <h5 className="card-title mb-3">
+                            Manage Words {selected ? <span className="badge text-bg-secondary ms-2">{selected}</span> : null}
+                        </h5>
+
+                        {/* בחירת קטגוריה (אופציונלי אם לא נבחרה מימין) */}
+                        <div className="row g-2 align-items-end mb-2">
+                            <div className="col-md-6">
+                                <label className="form-label">Category</label>
+                                <select
+                                    className="form-select"
+                                    value={selected}
+                                    onChange={(e) => setSelected(e.target.value)}
+                                >
+                                    <option value="">Choose…</option>
+                                    {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* הוספת מילה */}
+                        <form className="row g-2 align-items-end" onSubmit={onAddWord}>
+                            <div className="col-md-8">
+                                <label className="form-label">Add Word (A–Z, 2–20)</label>
+                                <input
+                                    className="form-control"
+                                    value={newWord}
+                                    onChange={(e) => setNewWord(e.target.value)}
+                                    maxLength={20}
+                                    placeholder="e.g. Tiger"
+                                    disabled={!selected}
+                                />
+                            </div>
+                            <div className="col-md-4 d-grid">
+                                <button className="btn btn-primary" type="submit" disabled={!selected}>Add Word</button>
+                            </div>
+                        </form>
+
+                        <hr className="my-4" />
+
+                        {/* רשימת מילים */}
+                        {selected ? (
+                            words.length === 0 ? (
+                                <div className="text-muted">No words yet.</div>
+                            ) : (
+                                <ul className="list-group">
+                                    {words.map(w => (
+                                        <li key={w} className="list-group-item d-flex justify-content-between align-items-center">
+                                            {w}
+                                            <button className="btn btn-sm btn-outline-danger" onClick={() => onDeleteWord(w)}>Delete</button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )
+                        ) : (
+                            <div className="text-muted">Choose a category to view its words.</div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
