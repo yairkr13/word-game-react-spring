@@ -1,37 +1,41 @@
-const KEY = "categories_v1";
+// src/services/localCategories.js
+const KEY = "adminCategories";
 
-export function getAll() {
+function read() {
     try {
-        const raw = localStorage.getItem(KEY);
-        const arr = JSON.parse(raw) || [];
-        // ייחוד + מיון
-        return Array.from(new Set(arr)).sort((a, b) => a.localeCompare(b));
+        const t = localStorage.getItem(KEY);
+        const arr = t ? JSON.parse(t) : [];
+        return Array.isArray(arr) ? arr : [];
     } catch {
         return [];
     }
 }
 
-export function add(name) {
-    const clean = String(name || "").trim();
-    // רק אותיות A–Z, אורך 2–20
-    if (!/^[A-Za-z]{2,20}$/.test(clean)) {
-        return { ok: false, error: "Only letters (A–Z), 2–20 chars." };
-    }
-    const arr = getAll();
-    if (arr.map(s => s.toLowerCase()).includes(clean.toLowerCase())) {
-        return { ok: false, error: "Category already exists." };
-    }
-    arr.push(clean);
+function write(arr) {
     localStorage.setItem(KEY, JSON.stringify(arr));
+}
+
+const AZ = /^[a-z]+$/i;
+
+export function getAll() {
+    return read();
+}
+
+export function add(name) {
+    const n = String(name || "").trim().toLowerCase();
+    if (!n || !AZ.test(n) || n.length < 2 || n.length > 20) {
+        return { ok: false, error: "Category must be 2–20 letters (A–Z)." };
+    }
+    const all = read();
+    if (all.includes(n)) return { ok: false, error: "Category already exists." };
+    all.push(n);
+    write(all);
     return { ok: true };
 }
 
 export function remove(name) {
-    const arr = getAll().filter(c => c.toLowerCase() !== String(name).toLowerCase());
-    localStorage.setItem(KEY, JSON.stringify(arr));
+    const n = String(name || "").trim().toLowerCase();
+    const all = read().filter((c) => c !== n);
+    write(all);
     return { ok: true };
-}
-
-export function clear() {
-    localStorage.removeItem(KEY);
 }

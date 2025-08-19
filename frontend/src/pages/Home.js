@@ -80,7 +80,7 @@ export default function Home() {
                                         {loadingCats ? "Loading…" : "Refresh"}
                                     </button>
                                 </div>
-                                <div className="form-text">Categories are fetched from the server each time.</div>
+                                <div className="form-text">Categories are loaded from Admin (local) for now.</div>
                             </div>
 
                             <div className="col-12 d-grid">

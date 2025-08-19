@@ -5,7 +5,9 @@ import { toastBus } from "../components/ToastCenter";
 import { getAll as getCategories, add as addCategory, remove as removeCategory } from "../services/localCategories";
 
 // מילים לפי קטגוריה (localStorage זמני עד backend)
-import { listWords, addWord, removeWord } from "../services/localWords";
+import { listWords, addWord, removeWord, removeCategory as removeWordsByCategory } from "../services/localWords";
+
+const AZ = /^[a-z]+$/i;
 
 export default function Admin() {
     // --- קטגוריות ---
@@ -22,41 +24,66 @@ export default function Admin() {
 
     function onAddCategory(e) {
         e.preventDefault();
-        const { ok, error } = addCategory(newCategory);
-        if (!ok) return toastBus.show(error, "warning");
+        const name = (newCategory || "").trim().toLowerCase();
+
+        if (name.length < 2 || name.length > 20 || !AZ.test(name)) {
+            return toastBus.show("Category must be 2–20 letters (A–Z).", "warning");
+        }
+
+        const { ok, error } = addCategory(name);
+        if (!ok) return toastBus.show(error || "Failed to add category.", "warning");
+
         setNewCategory("");
         refreshCategories();
         toastBus.show("Category added.", "success");
     }
 
     function onDeleteCategory(cat) {
+        // מוחקים גם את המילים של הקטגוריה
+        removeWordsByCategory(cat);
         removeCategory(cat);
-        // אם מוחקים את הקטגוריה הנבחרת – ננקה בחירה
         if (selected === cat) {
             setSelected("");
             setWords([]);
         }
         refreshCategories();
-        toastBus.show("Category removed.", "success");
+        toastBus.show("Category removed (and its words).", "success");
     }
 
     // --- מילים לפי קטגוריה ---
     const [selected, setSelected] = useState("");
     const [words, setWords] = useState([]);
     const [newWord, setNewWord] = useState("");
+    const [newHint, setNewHint] = useState("");
 
     // בכל שינוי קטגוריה נבחרת – טען מילים שלה
     useEffect(() => {
-        if (!selected) { setWords([]); return; }
+        if (!selected) {
+            setWords([]);
+            return;
+        }
         setWords(listWords(selected));
     }, [selected]);
 
     function onAddWord(e) {
         e.preventDefault();
         if (!selected) return toastBus.show("Choose a category first.", "warning");
-        const { ok, error } = addWord(selected, newWord);
-        if (!ok) return toastBus.show(error, "warning");
+
+        const w = (newWord || "").trim().toLowerCase();
+        const h = (newHint || "").trim();
+
+        if (w.length < 2 || w.length > 20 || !AZ.test(w)) {
+            return toastBus.show("Word must be 2–20 letters (A–Z).", "warning");
+        }
+        if (!h) {
+            return toastBus.show("Hint is required.", "warning");
+        }
+
+        const { ok, error } = addWord(selected, w, h);
+        if (!ok) return toastBus.show(error || "Failed to add word.", "warning");
+
         setNewWord("");
+        setNewHint("");
         setWords(listWords(selected));
         toastBus.show("Word added.", "success");
     }
@@ -78,7 +105,7 @@ export default function Admin() {
                             <div className="col-8">
                                 <input
                                     className="form-control"
-                                    placeholder="e.g. Animals"
+                                    placeholder="e.g. animals"
                                     value={newCategory}
                                     onChange={(e) => setNewCategory(e.target.value)}
                                     maxLength={20}
@@ -130,7 +157,7 @@ export default function Admin() {
                             Manage Words {selected ? <span className="badge text-bg-secondary ms-2">{selected}</span> : null}
                         </h5>
 
-                        {/* בחירת קטגוריה (אופציונלי אם לא נבחרה מימין) */}
+                        {/* בחירת קטגוריה */}
                         <div className="row g-2 align-items-end mb-2">
                             <div className="col-md-6">
                                 <label className="form-label">Category</label>
@@ -145,21 +172,32 @@ export default function Admin() {
                             </div>
                         </div>
 
-                        {/* הוספת מילה */}
+                        {/* הוספת מילה + hint */}
                         <form className="row g-2 align-items-end" onSubmit={onAddWord}>
-                            <div className="col-md-8">
-                                <label className="form-label">Add Word (A–Z, 2–20)</label>
+                            <div className="col-md-5">
+                                <label className="form-label">Word (A–Z, 2–20)</label>
                                 <input
                                     className="form-control"
                                     value={newWord}
                                     onChange={(e) => setNewWord(e.target.value)}
                                     maxLength={20}
-                                    placeholder="e.g. Tiger"
+                                    placeholder="e.g. tiger"
                                     disabled={!selected}
                                 />
                             </div>
-                            <div className="col-md-4 d-grid">
-                                <button className="btn btn-primary" type="submit" disabled={!selected}>Add Word</button>
+                            <div className="col-md-5">
+                                <label className="form-label">Hint (required)</label>
+                                <input
+                                    className="form-control"
+                                    value={newHint}
+                                    onChange={(e) => setNewHint(e.target.value)}
+                                    maxLength={80}
+                                    placeholder="e.g. big cat"
+                                    disabled={!selected}
+                                />
+                            </div>
+                            <div className="col-md-2 d-grid">
+                                <button className="btn btn-primary" type="submit" disabled={!selected}>Add</button>
                             </div>
                         </form>
 
@@ -171,10 +209,15 @@ export default function Admin() {
                                 <div className="text-muted">No words yet.</div>
                             ) : (
                                 <ul className="list-group">
-                                    {words.map(w => (
-                                        <li key={w} className="list-group-item d-flex justify-content-between align-items-center">
-                                            {w}
-                                            <button className="btn btn-sm btn-outline-danger" onClick={() => onDeleteWord(w)}>Delete</button>
+                                    {words.map(({ word, hint }) => (
+                                        <li key={word} className="list-group-item d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <div className="fw-semibold text-uppercase">{word}</div>
+                                                <div className="text-muted small">Hint: {hint || <em>(none)</em>}</div>
+                                            </div>
+                                            <button className="btn btn-sm btn-outline-danger" onClick={() => onDeleteWord(word)}>
+                                                Delete
+                                            </button>
                                         </li>
                                     ))}
                                 </ul>

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { toastBus } from "../components/ToastCenter";
 // בעתיד נחבר API:
 // import { api } from "../services/api";
+import { pickRandomByCategory } from "../services/localWords";
 
 function useQuery() {
     const { search } = useLocation();
@@ -14,14 +15,16 @@ export default function Game() {
     const navigate = useNavigate();
     const category = query.get("category") || "";
     const [nickname] = useState(() => sessionStorage.getItem("nickname") || "");
+
     const [seconds, setSeconds] = useState(0);
     const [attempts, setAttempts] = useState(0);
     const [hintUsed, setHintUsed] = useState(false);
 
-    // בינתיים מילה מדומה עד לחיבור backend
-    const [secretWord, setSecretWord] = useState("REACT");
-    const [revealed, setRevealed] = useState("_ _ _ _ _"); // מוצג כמו _ _ _ _ _
+    const [secretWord, setSecretWord] = useState(""); // יופיע באותיות גדולות
+    const [revealed, setRevealed] = useState("");    // יוצג כ־"_ _ _ _"
     const [status, setStatus] = useState("playing"); // playing | won | lost
+    const [hint, setHint] = useState("");
+
     const inputRef = useRef(null);
 
     // בדיקות בסיסיות בכניסה
@@ -38,23 +41,51 @@ export default function Game() {
         }
     }, [nickname, category, navigate]);
 
-    // טיימר פשוט (שניות למעלה)
+    // טיימר (מונה שניות כלפי מעלה)
     useEffect(() => {
-        const t = setInterval(() => setSeconds(s => s + 1), 1000);
+        const t = setInterval(() => setSeconds((s) => s + 1), 1000);
         return () => clearInterval(t);
     }, []);
 
-    // פונקציה לעדכון תצוגת האותיות
+    // התחלת משחק עם מילה אקראית מה-Admin (localStorage) לפי קטגוריה
+    useEffect(() => {
+        const chosen = pickRandomByCategory(category);
+        if (!chosen) {
+            toastBus.show("No words found for this category. Please choose another.", "danger");
+            navigate("/");
+            return;
+        }
+
+        const w = String(chosen.word || "").toUpperCase();
+        setSecretWord(w);
+        setHint(chosen.hint || "");
+        setRevealed(w.split("").map(() => "_").join(" "));
+        setStatus("playing");
+        setAttempts(0);
+        setHintUsed(false);
+        setSeconds(0);
+
+        // ניקוי ופוקוס לשדה הקלט
+        if (inputRef.current) {
+            inputRef.current.value = "";
+            inputRef.current.focus();
+        }
+    }, [category, navigate]);
+
+    // פונקציה לעדכון תצוגת האותיות על פי ניחוש
     function revealFor(guess) {
         const word = secretWord.toUpperCase();
+        // fallback: אם מסיבה כלשהי revealed ריק, נבנה מסכה בסיסית
+        const baseMask = word.split("").map(() => "_").join(" ");
+        let mask = (revealed || baseMask).split(" ");
 
-        let mask = revealed.split(" ");
         if (guess.length === 1) {
             const g = guess.toUpperCase();
             for (let i = 0; i < word.length; i++) {
                 if (word[i] === g) mask[i] = g;
             }
-            setRevealed(mask.join(" "));
+            const joined = mask.join(" ");
+            setRevealed(joined);
             if (mask.join("") === word) setStatus("won");
         } else {
             // ניחוש מילה שלמה
@@ -62,7 +93,7 @@ export default function Game() {
                 setRevealed(word.split("").join(" "));
                 setStatus("won");
             } else {
-                // אפשר להחליט על מדיניות כישלון כשנחבר backend/חוקים
+                // ניתן להוסיף כאן מדיניות כישלון (מספר פסילות/חיים) בהמשך
             }
         }
     }
@@ -75,47 +106,37 @@ export default function Game() {
         const clean = val.trim();
         if (!clean) return;
 
-        setAttempts(a => a + 1);
+        setAttempts((a) => a + 1);
         revealFor(clean);
-        inputRef.current.value = "";
+        if (inputRef.current) {
+            inputRef.current.value = "";
+            inputRef.current.focus();
+        }
     }
 
     function handleHint() {
-        if (hintUsed) return;
+        if (hintUsed || !secretWord) return;
         setHintUsed(true);
-        // הדגמה: פותח אות אקראית שלא נחשפה עדיין
+
+        // פותח אות אקראית שלא נחשפה עדיין
         const word = secretWord.toUpperCase();
-        const mask = revealed.split(" ");
-        const hiddenIdx = mask.map((ch, i) => (ch === "_" ? i : -1)).filter(i => i >= 0);
+        const mask = (revealed || word.split("").map(() => "_").join(" ")).split(" ");
+        const hiddenIdx = mask.map((ch, i) => (ch === "_" ? i : -1)).filter((i) => i >= 0);
+
         if (hiddenIdx.length) {
             const i = hiddenIdx[Math.floor(Math.random() * hiddenIdx.length)];
             mask[i] = word[i];
-            setRevealed(mask.join(" "));
+            const joined = mask.join(" ");
+            setRevealed(joined);
             if (mask.join("") === word) setStatus("won");
         }
     }
 
     function handleLeave() {
-        // לפי הדרישה: יציאה בלי רישום ב-leaderboard
-        sessionStorage.removeItem("nickname"); // נאפס בסוף/ביציאה
+        // יציאה בלי רישום ל-leaderboard
+        sessionStorage.removeItem("nickname");
         navigate("/");
     }
-
-    // בהמשך: כשנחבר backend:
-    // useEffect(() => {
-    //   async function startGame() {
-    //     try {
-    //       const data = await api.drawWord(category); // { word, hint? }
-    //       const w = (data?.word || "").toUpperCase();
-    //       setSecretWord(w);
-    //       setRevealed(w.split("").map(() => "_").join(" "));
-    //     } catch (_) {
-    //       // Toast כבר מגיע מ-api.js
-    //       navigate("/");
-    //     }
-    //   }
-    //   startGame();
-    // }, [category, navigate]);
 
     return (
         <div className="row g-3">
@@ -139,33 +160,54 @@ export default function Game() {
                             {revealed}
                         </div>
 
+                        {/* הצגת רמז: רק לאחר לחיצה על Hint */}
+                        {hint && hintUsed && (
+                            <div className="alert alert-warning py-2 mb-3">
+                                <strong>Hint:</strong> {hint}
+                            </div>
+                        )}
+
                         <form className="row g-2 justify-content-center" onSubmit={handleGuess}>
                             <div className="col-auto">
                                 <input
                                     ref={inputRef}
                                     className="form-control"
                                     placeholder="Type a letter or the full word"
-                                    maxLength={20}
+                                    maxLength={32}
+                                    disabled={status !== "playing"}
                                 />
                             </div>
                             <div className="col-auto">
-                                <button className="btn btn-primary" type="submit">Guess</button>
+                                <button className="btn btn-primary" type="submit" disabled={status !== "playing"}>
+                                    Guess
+                                </button>
                             </div>
                             <div className="col-auto">
-                                <button type="button" className="btn btn-outline-secondary" onClick={handleHint} disabled={hintUsed}>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary"
+                                    onClick={handleHint}
+                                    disabled={hintUsed || status !== "playing"}
+                                >
                                     {hintUsed ? "Hint used" : "Get Hint"}
                                 </button>
                             </div>
                             <div className="col-auto">
-                                <button type="button" className="btn btn-outline-danger" onClick={handleLeave}>Leave</button>
+                                <button type="button" className="btn btn-outline-danger" onClick={handleLeave}>
+                                    Leave
+                                </button>
                             </div>
                         </form>
 
                         {status !== "playing" && (
                             <div className="alert alert-success mt-3 mb-0">
-                                {status === "won"
-                                    ? <>🎉 You won! The word was <strong>{secretWord.toUpperCase()}</strong>.</>
-                                    : <>Game over.</>}
+                                {status === "won" ? (
+                                    <>
+                                        🎉 You won! The word was <strong>{secretWord.toUpperCase()}</strong>.
+                                    </>
+                                ) : (
+                                    <>Game over.</>
+                                )}
                             </div>
                         )}
                     </div>
