@@ -1,25 +1,24 @@
+const base = "/api/categories";
+
 export async function getAll() {
-    const res = await fetch("/api/categories");
-    if (!res.ok) throw new Error("Failed to load categories");
-    return res.json(); // ["animals","names",...]
+    const res = await fetch(base);
+    return res.ok ? await res.json() : [];
 }
 
 export async function add(name) {
-    const res = await fetch("/api/categories", {
+    const res = await fetch(base, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
     });
-    if (res.status === 201) return { ok: true };
-    const msg = await res.json().catch(() => ({}));
-    return { ok: false, error: msg.error || "Failed to add category" };
+    return { ok: res.status === 201, status: res.status, error: !res.ok && (await safeJson(res))?.error };
 }
 
 export async function remove(name) {
-    const res = await fetch(`/api/categories/${encodeURIComponent(name)}`, {
-        method: "DELETE",
-    });
-    if (res.status === 204) return { ok: true };
-    const msg = await res.json().catch(() => ({}));
-    return { ok: false, error: msg.error || "Failed to delete category" };
+    const res = await fetch(`${base}/${encodeURIComponent(name)}`, { method: "DELETE" });
+    return { ok: res.status === 204, status: res.status };
+}
+
+async function safeJson(res) {
+    try { return await res.json(); } catch { return null; }
 }

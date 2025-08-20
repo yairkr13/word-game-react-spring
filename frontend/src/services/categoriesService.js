@@ -1,10 +1,11 @@
-// בורר אימפלמנטציה: כרגע נשארים על local
+import * as http from "./httpCategories";
 import * as local from "./localCategories";
-// כשנעבור ל-backend נצרף:
-// import * as http from "./httpCategories";
 
-const impl = local; // בשלב זה
+const ds = (localStorage.getItem("dataSource") ||
+    process.env.REACT_APP_DATA_SOURCE ||
+    "local").toLowerCase();
+const useHttp = ds === "http";
 
-export const getAll = impl.getAll;   // () => string[]
-export const add    = impl.add;      // (name) => {ok, error?}
-export const remove = impl.remove;   // (name) => {ok, error?}
+export const getAll = (...a) => useHttp ? http.getAll(...a) : local.getAll(...a);
+export const add    = (...a) => useHttp ? http.add(...a)    : local.add(...a);
+export const remove = (...a) => useHttp ? http.remove(...a) : local.remove(...a);

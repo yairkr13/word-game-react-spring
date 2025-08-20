@@ -12,15 +12,29 @@ export default function WordsPanel({ selected, onWordsChanged = () => {} }) {
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState(null);
 
+    // טוען רשימת מילים עבור הקטגוריה הנבחרת (ASYNC)
     useEffect(() => {
-        if (!selected) { setWords([]); return; }
-        setLoadingList(true);
-        const data = listWords(selected);
-        setWords(Array.isArray(data) ? data : []);
-        setLoadingList(false);
+        let alive = true;
+        async function load() {
+            if (!selected) { setWords([]); return; }
+            setLoadingList(true);
+            try {
+                const data = await listWords(selected);
+                if (alive) setWords(Array.isArray(data) ? data : []);
+            } catch (e) {
+                if (alive) {
+                    setWords([]);
+                    toastBus.show(e?.message || "Error loading words", "warning");
+                }
+            } finally {
+                if (alive) setLoadingList(false);
+            }
+        }
+        load();
+        return () => { alive = false; };
     }, [selected]);
 
-    function onAddWord(e) {
+    async function onAddWord(e) {
         e.preventDefault();
         if (!selected) return toastBus.show("Choose a category first.", "warning");
 
@@ -34,25 +48,37 @@ export default function WordsPanel({ selected, onWordsChanged = () => {} }) {
 
         try {
             setAdding(true);
-            const { ok, error } = addWord(selected, w, h);
+            const { ok, error } = await addWord(selected, w, h);
             if (!ok) return toastBus.show(error || "Failed to add word.", "warning");
 
             setNewWord("");
             setNewHint("");
-            setWords(listWords(selected));
-            onWordsChanged();               // ← מודיע ל־Admin לעדכן את הבאדג'
+
+            // טען מחדש אחרי הוספה
+            const data = await listWords(selected);
+            setWords(Array.isArray(data) ? data : []);
+
+            onWordsChanged(); // עדכון הבאדג'ים ב־Admin
             toastBus.show("Word added.", "success");
         } finally {
             setAdding(false);
         }
     }
 
-    function onDeleteWord(w) {
+    async function onDeleteWord(w) {
         try {
             setRemoving(w);
-            removeWord(selected, w);
-            setWords(listWords(selected));
-            onWordsChanged();               // ← מודיע ל־Admin לעדכן את הבאדג'
+            const { ok, error } = await removeWord(selected, w);
+            if (!ok) {
+                toastBus.show(error || "Failed to remove word.", "warning");
+                return;
+            }
+
+            // טען מחדש אחרי מחיקה
+            const data = await listWords(selected);
+            setWords(Array.isArray(data) ? data : []);
+
+            onWordsChanged(); // עדכון הבאדג'ים ב־Admin
             toastBus.show("Word removed.", "success");
         } finally {
             setRemoving(null);
