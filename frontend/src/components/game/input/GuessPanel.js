@@ -88,7 +88,6 @@ export default function GuessPanel({
                     </div>
                 </form>
 
-                {/* מקלדת וירטואלית */}
                 <Keyboard
                     disabled={status !== "playing"}
                     onLetter={(ch) => onLetter && onLetter(ch)}

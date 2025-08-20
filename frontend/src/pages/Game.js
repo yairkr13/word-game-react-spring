@@ -37,7 +37,7 @@ export default function Game() {
         secretWord, revealed, status, hint,
         inputRef,
         handleGuess, handleLetterGuess, handleHint, handleLeave,
-        correctLetters, wrongLetters,
+        correctLetters, wrongLetters, score,
     } = useGameEngine({ nickname, category, onLeave: goHome });
 
     return (
@@ -47,6 +47,7 @@ export default function Game() {
                 category={category}
                 seconds={seconds}
                 attempts={attempts}
+                score={score}
             />
             <div className="col-12">
                 <GuessPanel
@@ -65,9 +66,17 @@ export default function Game() {
                 />
                 {status !== "playing" && (
                     <div className="alert alert-success mt-3 mb-0 text-center">
-                        {status === "won"
-                            ? <>🎉 You won! The word was <strong>{secretWord.toUpperCase()}</strong>.</>
-                            : <>Game over.</>}
+                        {status === "won" ? (
+                            <>
+                                🎉 You won! The word was <strong>{secretWord.toUpperCase()}</strong>
+                                {" "}• Score: <strong>{score}</strong> 🎯
+                            </>
+                        ) : (
+                            <>
+                                Game over. The word was <strong>{secretWord.toUpperCase()}</strong>
+                                {" "}• Score: <strong>{score}</strong>
+                            </>
+                        )}
                     </div>
                 )}
             </div>
