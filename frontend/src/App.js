@@ -7,8 +7,8 @@ import Leaderboard from "./pages/Leaderboard";
 import Admin from "./pages/Admin";
 import About from "./pages/About";
 
-import ToastCenter from "./components/ToastCenter";
-import AppNavbar from "./components/AppNavbar";
+import ToastCenter from "./components/layout/ToastCenter";
+import AppNavbar from "./components/layout/AppNavbar";
 
 export default function App() {
     return (

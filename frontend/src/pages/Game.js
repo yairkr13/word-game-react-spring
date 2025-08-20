@@ -1,9 +1,9 @@
 import React, { useMemo, useEffect, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { toastBus } from "../components/ToastCenter";
+import { toastBus } from "../components/layout/ToastCenter";
 import useGameEngine from "../hooks/useGameEngine";
-import GameHeader from "../components/GameHeader";
-import GuessPanel from "../components/GuessPanel";
+import GameHeader from "../components/game/header/GameHeader";
+import GuessPanel from "../components/game/input/GuessPanel";
 
 function useQuery() {
     const { search } = useLocation();
@@ -36,12 +36,9 @@ export default function Game() {
         seconds, attempts, hintUsed,
         secretWord, revealed, status, hint,
         inputRef,
-        handleGuess, handleHint, handleLeave,
-    } = useGameEngine({
-        nickname,
-        category,
-        onLeave: goHome, // פונקציה יציבה
-    });
+        handleGuess, handleLetterGuess, handleHint, handleLeave,
+        correctLetters, wrongLetters,
+    } = useGameEngine({ nickname, category, onLeave: goHome });
 
     return (
         <div className="row g-3">
@@ -59,9 +56,12 @@ export default function Game() {
                     status={status}
                     inputRef={inputRef}
                     onGuess={handleGuess}
+                    onLetter={handleLetterGuess}
                     onHint={handleHint}
                     onLeave={handleLeave}
                     secretWord={secretWord}
+                    guessedLetters={correctLetters}
+                    wrongLetters={wrongLetters}
                 />
                 {status !== "playing" && (
                     <div className="alert alert-success mt-3 mb-0 text-center">

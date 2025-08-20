@@ -1,4 +1,4 @@
-import { toastBus } from "../components/ToastCenter";
+import { toastBus } from "../components/layout/ToastCenter";
 
 const BASE = "/api"; // proxy ל-8080 כבר מוגדר ב-package.json
 

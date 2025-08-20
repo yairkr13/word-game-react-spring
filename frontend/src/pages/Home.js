@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 // import { api } from "../services/api"; // נשתמש כשנחבר לשרת
-import { toastBus } from "../components/ToastCenter";
+import { toastBus } from "../components/layout/ToastCenter";
 import { getAll as getLocalCategories } from "../services/localCategories";
 
 export default function Home() {
