@@ -1,35 +1,47 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-// import { api } from "../services/api"; // נשתמש כשנחבר לשרת
 import { toastBus } from "../components/layout/ToastCenter";
+
 import { getAll as getLocalCategories } from "../services/localCategories";
+import { list as listWords } from "../services/wordsService";
 
 export default function Home() {
     const [nickname, setNickname] = useState("");
     const [category, setCategory] = useState("");
     const [categories, setCategories] = useState([]);
-    const [loadingCats, setLoadingCats] = useState(false);
+    const [counts, setCounts] = useState({});
     const navigate = useNavigate();
+
+    const refreshCategories = useCallback(() => {
+        const data = getLocalCategories();
+        const cats = Array.isArray(data) ? data : [];
+        setCategories(cats);
+
+        const map = Object.fromEntries(
+            cats.map((c) => [c, (listWords(c) || []).length])
+        );
+        setCounts(map);
+
+        if (category && (!map[category] || !cats.includes(category))) {
+            setCategory("");
+        }
+    }, [category]);
 
     useEffect(() => {
         refreshCategories();
-    }, []);
-
-    async function refreshCategories() {
-        try {
-            setLoadingCats(true);
-            const data = getLocalCategories();
-            setCategories(Array.isArray(data) ? data : []);
-        } finally {
-            setLoadingCats(false);
-        }
-    }
+        const handler = () => refreshCategories();
+        window.addEventListener("categories-changed", handler);
+        return () => window.removeEventListener("categories-changed", handler);
+    }, [refreshCategories]);
 
     function handleStart(e) {
         e.preventDefault();
-        const nick = nickname.trim();
+        const nick = (nickname || "").trim();
         if (!nick) return toastBus.show("Please enter a nickname.", "warning");
         if (!category) return toastBus.show("Please choose a category.", "warning");
+        if (!counts[category]) {
+            return toastBus.show("This category has no words yet.", "warning");
+        }
 
         sessionStorage.setItem("nickname", nick);
         window.dispatchEvent(new Event("nickname-changed"));
@@ -49,7 +61,6 @@ export default function Home() {
                     </p>
 
                     <form className="row g-3" onSubmit={handleStart}>
-                        {/* Nickname */}
                         <div className="col-12">
                             <div className="form-floating">
                                 <input
@@ -65,41 +76,25 @@ export default function Home() {
                             <div className="form-text">Will be used for the leaderboard.</div>
                         </div>
 
-                        {/* Category */}
                         <div className="col-12">
                             <label className="form-label">Category</label>
-                            <div className="input-group">
-                                <select
-                                    className="form-select"
-                                    value={category}
-                                    onChange={(e) => setCategory(e.target.value)}
-                                    onFocus={refreshCategories}
-                                >
-                                    <option value="">Choose…</option>
-                                    {categories.map((c) => (
-                                        <option key={c} value={c}>{c}</option>
-                                    ))}
-                                </select>
-                                <button
-                                    type="button"
-                                    className="btn btn-outline-secondary"
-                                    onClick={refreshCategories}
-                                    disabled={loadingCats}
-                                    title="Refresh categories"
-                                >
-                                    {loadingCats ? (
-                                        <>
-                                            <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                                            Loading…
-                                        </>
-                                    ) : (
-                                        "Refresh"
-                                    )}
-                                </button>
-                            </div>
-                            <div className="form-text">
-                                Categories are loaded from Admin (local) for now.
-                            </div>
+                            <select
+                                className="form-select"
+                                value={category}
+                                onChange={(e) => setCategory(e.target.value)}
+                            >
+                                <option value="">Choose…</option>
+                                {categories.map((c) => {
+                                    const empty = !counts[c];
+                                    return (
+                                        <option key={c} value={c} disabled={empty}>
+                                            {c}{empty ? " (empty)" : ""}
+                                        </option>
+                                    );
+                                })}
+                            </select>
+
+                            <div className="form-text">Categories with 0 words are disabled.</div>
 
                             {categories.length === 0 && (
                                 <div className="alert alert-light border mt-2 mb-0">
@@ -109,13 +104,10 @@ export default function Home() {
                             )}
                         </div>
 
-                        {/* Start */}
                         <div className="col-12 d-flex gap-2">
                             <button className="btn btn-success" type="submit">
                                 Start Game
                             </button>
-                            {/* כפתור אופציונלי לעתיד: בחירת רמת קושי/מידע נוסף */}
-                            {/* <button className="btn btn-outline-dark" type="button">How it works</button> */}
                         </div>
                     </form>
                 </div>
