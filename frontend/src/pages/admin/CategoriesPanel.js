@@ -9,27 +9,28 @@ export default function CategoriesPanel({
                                             countFor,
                                         }) {
     const [newCategory, setNewCategory] = useState("");
-    const [adding, setAdding] = useState(false);
-    const [deleting, setDeleting] = useState(null);
+    const [isAdding, setIsAdding] = useState(false);
+    const [deletingCategory, setDeletingCategory] = useState(null);
 
     async function submitAdd(e) {
         e.preventDefault();
-        if (!newCategory.trim()) return;
+        const name = newCategory.trim().toLowerCase();
+        if (!name) return;
         try {
-            setAdding(true);
-            const res = await onAddCategory(newCategory);
+            setIsAdding(true);
+            const res = await onAddCategory(name);
             if (res?.ok) setNewCategory("");
         } finally {
-            setAdding(false);
+            setIsAdding(false);
         }
     }
 
-    async function clickDelete(cat) {
+    async function handleDelete(cat) {
         try {
-            setDeleting(cat);
+            setDeletingCategory(cat);
             await onDeleteCategory(cat);
         } finally {
-            setDeleting(null);
+            setDeletingCategory(null);
         }
     }
 
@@ -42,7 +43,6 @@ export default function CategoriesPanel({
             </div>
 
             <div className="card-body">
-                {/* הוספת קטגוריה */}
                 <form className="row g-2 align-items-stretch" onSubmit={submitAdd}>
                     <div className="col-8">
                         <div className="input-group">
@@ -55,18 +55,16 @@ export default function CategoriesPanel({
                                 maxLength={20}
                             />
                         </div>
-                        <div className="form-text">Letters only. Stored lowercase.</div>
                     </div>
                     <div className="col-4 d-grid align-self-start">
-                        <button className="btn btn-success" type="submit" disabled={adding}>
-                            {adding ? "Adding…" : "Add"}
+                        <button className="btn btn-success" type="submit" disabled={isAdding}>
+                            {isAdding ? "Adding…" : "Add"}
                         </button>
                     </div>
                 </form>
 
                 <hr className="my-4" />
 
-                {/* רשימת קטגוריות */}
                 {categories.length === 0 ? (
                     <div className="alert alert-light border mb-0">
                         No categories yet. Add one above.
@@ -80,13 +78,17 @@ export default function CategoriesPanel({
                             >
                                 <div className="d-flex align-items-center gap-2">
                                     <span className="text-capitalize">{c}</span>
-                                    <span className="badge rounded-pill text-bg-secondary">{countFor(c)}</span>
+                                    <span className="badge rounded-pill text-bg-secondary">
+                                        {countFor(c)}
+                                    </span>
                                 </div>
 
                                 <div className="btn-group">
                                     <button
                                         type="button"
-                                        className={`btn btn-sm ${selected === c ? "btn-secondary" : "btn-outline-secondary"}`}
+                                        className={`btn btn-sm ${
+                                            selected === c ? "btn-secondary" : "btn-outline-secondary"
+                                        }`}
                                         onClick={() => onSelect(c)}
                                         title="Manage words in this category"
                                     >
@@ -95,11 +97,11 @@ export default function CategoriesPanel({
                                     <button
                                         type="button"
                                         className="btn btn-sm btn-outline-danger"
-                                        onClick={() => clickDelete(c)}
-                                        disabled={deleting === c}
+                                        onClick={() => handleDelete(c)}
+                                        disabled={deletingCategory === c}
                                         title="Delete category and its words"
                                     >
-                                        {deleting === c ? "Deleting…" : "Delete"}
+                                        {deletingCategory === c ? "Deleting…" : "Delete"}
                                     </button>
                                 </div>
                             </li>

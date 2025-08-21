@@ -37,6 +37,7 @@ public class WordsController {
         ));
     }
 
+    // ⬇️ שינוי כאן: במקום 404 נחזיר [] עם 200
     @GetMapping("/words")
     public ResponseEntity<?> listByCategory(@RequestParam String category) {
         List<WordEntry> all = wordService.getAllWords();
@@ -45,17 +46,27 @@ public class WordsController {
                 .map(e -> Map.of("word", e.getWord(), "hint", e.getHint()))
                 .collect(Collectors.toList());
 
-        if (items.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(Map.of("error", "NO_WORDS_IN_CATEGORY"));
-        }
+        // אם אין מילים – מחזירים מערך ריק (200), כדי שהפרונט לא יקבל 404
         return ResponseEntity.ok(items);
+    }
+
+    @GetMapping("/words/counts")
+    public ResponseEntity<?> getCounts() {
+        List<WordEntry> all = wordService.getAllWords();
+
+        // קיבוץ לפי קטגוריה וספירה
+        Map<String, Long> counts = all.stream()
+                .collect(Collectors.groupingBy(
+                        WordEntry::getCategory,
+                        Collectors.counting()
+                ));
+
+        return ResponseEntity.ok(counts);
     }
 
     @PostMapping("/words")
     public ResponseEntity<?> addWord(@RequestBody WordEntry entry) {
         try {
-            // נוודא שהקטגוריה קיימת גם ברשימת הקטגוריות
             if (entry.getCategory() != null && !entry.getCategory().isBlank()) {
                 categoryService.add(entry.getCategory());
             }

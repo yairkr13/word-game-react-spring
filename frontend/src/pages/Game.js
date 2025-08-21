@@ -1,14 +1,12 @@
-import React, { useMemo, useEffect, useCallback } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+// frontend/src/pages/Game.js
+import React, { useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { toastBus } from "../components/layout/ToastCenter";
 import useGameEngine from "../hooks/useGameEngine";
 import GameHeader from "../components/game/header/GameHeader";
 import GuessPanel from "../components/game/input/GuessPanel";
-
-function useQuery() {
-    const { search } = useLocation();
-    return useMemo(() => new URLSearchParams(search), [search]);
-}
+import GameResult from "../components/game/GameResult";
+import useQuery from "../hooks/useQuery";
 
 export default function Game() {
     const query = useQuery();
@@ -17,20 +15,20 @@ export default function Game() {
     const category = query.get("category") || "";
     const nickname = sessionStorage.getItem("nickname") || "";
 
-    // בדיקות רק ב-effect (לא ברנדר)
-    useEffect(() => {
-        if (!nickname) {
-            toastBus.show("Nickname is missing. Please start from Home.", "warning");
-            navigate("/");
-            return;
-        }
-        if (!category) {
-            toastBus.show("Category is missing. Please choose one.", "warning");
-            navigate("/");
-        }
-    }, [nickname, category, navigate]);
-
     const goHome = useCallback(() => navigate("/"), [navigate]);
+
+    const redirectHome = useCallback(
+        (msg) => {
+            toastBus.show(msg, "warning");
+            goHome();
+        },
+        [goHome]
+    );
+
+    useEffect(() => {
+        if (!nickname) return redirectHome("Nickname is missing. Please start from Home.");
+        if (!category) return redirectHome("Category is missing. Please choose one.");
+    }, [nickname, category, redirectHome]);
 
     const {
         seconds, attempts, hintUsed,
@@ -49,6 +47,7 @@ export default function Game() {
                 attempts={attempts}
                 score={score}
             />
+
             <div className="col-12">
                 <GuessPanel
                     revealed={revealed}
@@ -64,20 +63,9 @@ export default function Game() {
                     guessedLetters={correctLetters}
                     wrongLetters={wrongLetters}
                 />
+
                 {status !== "playing" && (
-                    <div className="alert alert-success mt-3 mb-0 text-center">
-                        {status === "won" ? (
-                            <>
-                                🎉 You won! The word was <strong>{secretWord.toUpperCase()}</strong>
-                                {" "}• Score: <strong>{score}</strong> 🎯
-                            </>
-                        ) : (
-                            <>
-                                Game over. The word was <strong>{secretWord.toUpperCase()}</strong>
-                                {" "}• Score: <strong>{score}</strong>
-                            </>
-                        )}
-                    </div>
+                    <GameResult status={status} secretWord={secretWord} score={score} />
                 )}
             </div>
         </div>

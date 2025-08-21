@@ -3,8 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { toastBus } from "../components/layout/ToastCenter";
 import { api } from "../services/api";
 
-function buildMask(word) { return word.split("").map(() => "_").join(" "); }
-function isSolved(mask, word) { return mask.split(" ").join("") === word; }
+function buildMask(word) {
+    return word.split("").map(() => "_").join(" ");
+}
+function isSolved(mask, word) {
+    return mask.split(" ").join("") === word;
+}
 const normalize = (s) => (s || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
 
 export default function useGameEngine({ nickname, category, onLeave }) {
@@ -13,17 +17,20 @@ export default function useGameEngine({ nickname, category, onLeave }) {
     const [hintUsed, setHintUsed] = useState(false);
 
     const [secretWord, setSecretWord] = useState("");
-    const [revealed, setRevealed] = useState("");          // ← פה הייתה הטעות
-    const [status, setStatus] = useState("playing");
+    const [revealed, setRevealed] = useState("");
+    const [status, setStatus] = useState("playing"); // "playing" | "won"
     const [hint, setHint] = useState("");
 
-    // ניקוד + סטים לצביעה
     const [score, setScore] = useState(0);
     const [correctLetters, setCorrectLetters] = useState(new Set());
     const [wrongLetters, setWrongLetters] = useState(new Set());
 
     const inputRef = useRef(null);
     const savedRef = useRef(false);
+
+    // שמור הפניה ל-onLeave בלי לשבור תלויות
+    const onLeaveRef = useRef(onLeave);
+    useEffect(() => { onLeaveRef.current = onLeave; }, [onLeave]);
 
     // טיימר
     useEffect(() => {
@@ -32,34 +39,31 @@ export default function useGameEngine({ nickname, category, onLeave }) {
         return () => clearInterval(t);
     }, [status]);
 
-    // שמירת ניקוד לבקאנד כשמנצחים
+    // שליחת ניקוד בסיום
     useEffect(() => {
         if (status === "won" && !savedRef.current) {
             savedRef.current = true;
             (async () => {
-                try {
-                    await api.submitScore(nickname, score); // POST /api/scores
-                } catch (e) {
-                    // כבר יוצג toast מתוך request(); לא עוצר את ה־UI
-                }
+                try { await api.submitScore(nickname, score); } catch {}
             })();
         }
     }, [status, nickname, score]);
 
-    // טעינת מילה אקראית מהשרת לפי קטגוריה
+    // טעינת מילה חדשה — תלוי רק ב-nickname/category (לא בזהות פונקציה)
     useEffect(() => {
         if (!nickname || !category) return;
 
         (async () => {
             try {
-                const chosen = await api.getRandomWord(category); // {category, word, hint}
+                const chosen = await api.getRandomWord(category);
                 if (!chosen || !chosen.word) {
-                    toastBus.show("No words found for this category. Please choose another.", "danger");
-                    onLeave?.();
+                    toastBus.show("No words found for this category. Please choose another.", "warning");
+                    onLeaveRef.current?.();
                     return;
                 }
 
                 const w = String(chosen.word || "").toUpperCase();
+
                 setSecretWord(w);
                 setHint(chosen.hint || "");
                 setRevealed(buildMask(w));
@@ -70,19 +74,18 @@ export default function useGameEngine({ nickname, category, onLeave }) {
                 setScore(0);
                 setCorrectLetters(new Set());
                 setWrongLetters(new Set());
+                savedRef.current = false;
 
                 if (inputRef.current) {
                     inputRef.current.value = "";
                     inputRef.current.focus();
                 }
-            } catch (err) {
-                // 404 או שגיאת רשת יגיעו לכאן; כבר היה toast בתוך request()
-                onLeave?.();
+            } catch {
+                onLeaveRef.current?.();
             }
         })();
-    }, [nickname, category, onLeave]);
+    }, [nickname, category]); // ← אין onLeave כאן
 
-    // מחזיר כמה אותיות נחשפו/האם נפתרה/האם המילה היתה נכונה
     function revealFor(guessRaw) {
         const word = secretWord.toUpperCase();
         const baseMask = revealed || buildMask(word);
@@ -90,7 +93,6 @@ export default function useGameEngine({ nickname, category, onLeave }) {
         const guess = normalize(guessRaw);
         if (!guess) return { newlyRevealed: 0, solved: false, fullWordCorrect: false };
 
-        // אות אחת
         if (guess.length === 1) {
             let newly = 0;
             for (let i = 0; i < word.length; i++) {
@@ -106,7 +108,6 @@ export default function useGameEngine({ nickname, category, onLeave }) {
             return { newlyRevealed: newly, solved, fullWordCorrect: false };
         }
 
-        // מילה מלאה באורך תקין
         if (guess.length === word.length) {
             if (guess === word) {
                 setRevealed(word.split("").join(" "));
@@ -116,7 +117,6 @@ export default function useGameEngine({ nickname, category, onLeave }) {
             return { newlyRevealed: 0, solved: false, fullWordCorrect: false };
         }
 
-        // אורך שגוי
         return { newlyRevealed: 0, solved: false, fullWordCorrect: false };
     }
 
@@ -131,12 +131,12 @@ export default function useGameEngine({ nickname, category, onLeave }) {
         if (word.includes(letter)) {
             setCorrectLetters((prev) => new Set(prev).add(letter));
             const { newlyRevealed, solved } = revealFor(letter);
-            if (newlyRevealed > 0) setScore((s) => s + newlyRevealed * 10); // +10 לכל אות שנחשפה
-            if (solved) setScore((s) => s + Math.max(0, 100 - seconds));    // בונוס זמן
+            if (newlyRevealed > 0) setScore((s) => s + newlyRevealed * 10);
+            if (solved) setScore((s) => s + Math.max(0, 100 - seconds));
         } else {
             setWrongLetters((prev) => new Set(prev).add(letter));
-            setScore((s) => s - 5); // אות שגויה
-            revealFor(letter);      // יעדכן מסכה (לא משתנה בפועל) וסטטוס אם צריך
+            setScore((s) => s - 5);
+            revealFor(letter);
         }
     }
 
@@ -155,26 +155,23 @@ export default function useGameEngine({ nickname, category, onLeave }) {
 
         const word = secretWord.toUpperCase();
 
-        // אות אחת
         if (clean.length === 1) {
             handleLetterGuess(clean);
             return;
         }
 
-        // מילה מלאה באורך תקין
         if (clean.length === word.length) {
             setAttempts((a) => a + 1);
             const { fullWordCorrect, solved } = revealFor(clean);
             if (fullWordCorrect && solved) {
-                setScore((s) => s + 30 + Math.max(0, 100 - seconds)); // +30 + בונוס זמן
+                setScore((s) => s + 30 + Math.max(0, 100 - seconds));
             } else {
-                setScore((s) => s - 10); // מילה לא נכונה
+                setScore((s) => s - 10);
                 toastBus.show("Wrong word.", "warning");
             }
             return;
         }
 
-        // אורך שגוי
         setAttempts((a) => a + 1);
         setScore((s) => s - 10);
         toastBus.show(`Invalid length (${clean.length}). Must be exactly ${word.length}.`, "warning");
@@ -183,7 +180,7 @@ export default function useGameEngine({ nickname, category, onLeave }) {
     function handleHint() {
         if (hintUsed || !secretWord || status !== "playing") return;
         setHintUsed(true);
-        setScore((s) => s - 15); // עלות רמז
+        setScore((s) => s - 15);
 
         const word = secretWord.toUpperCase();
         const maskArr = (revealed || buildMask(word)).split(" ");
@@ -201,7 +198,7 @@ export default function useGameEngine({ nickname, category, onLeave }) {
     function handleLeave() {
         sessionStorage.removeItem("nickname");
         window.dispatchEvent(new Event("nickname-changed"));
-        onLeave?.();
+        onLeaveRef.current?.();
     }
 
     return {

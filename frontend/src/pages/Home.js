@@ -1,130 +1,129 @@
+// frontend/src/pages/Home.js
 import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { api } from "../services/api";
 import { toastBus } from "../components/layout/ToastCenter";
 
-import * as categoriesSvc from "../services/categoriesService";
-import * as wordsSvc from "../services/wordsService";
+const NICK_RX = /^[A-Za-z][A-Za-z0-9 _-]{1,19}$/; // 2–20 תווים, מתחיל באות
 
 export default function Home() {
-    const [nickname, setNickname] = useState("");
-    const [category, setCategory] = useState("");
-    const [categories, setCategories] = useState([]);
-    const [counts, setCounts] = useState({});
     const navigate = useNavigate();
 
-    const refresh = useCallback(async () => {
-        // טען קטגוריות (מה־service המאוחד – HTTP או local)
-        const data = await categoriesSvc.getAll();
-        const cats = Array.isArray(data) ? data : [];
-        setCategories(cats);
+    // תמיד מתחילים ריק (לא טוענים מ-sessionStorage)
+    const [nickname, setNickname] = useState("");
+    const [categories, setCategories] = useState([]);   // ["animals", ...]
+    const [counts, setCounts] = useState({});           // { animals: 3, ... }
+    const [selected, setSelected] = useState("");
 
-        // ספר מילים בכל קטגוריה באופן אסינכרוני
-        const pairs = await Promise.all(
-            cats.map(async (c) => {
-                try {
-                    const w = await wordsSvc.list(c);
-                    return [c, Array.isArray(w) ? w.length : 0];
-                } catch {
-                    return [c, 0];
-                }
-            })
-        );
-        const map = Object.fromEntries(pairs);
-        setCounts(map);
-
-        // נקה בחירה אם הקטגוריה כבר לא קיימת / ריקה
-        if (category && (!map[category] || !cats.includes(category))) {
-            setCategory("");
-        }
-    }, [category]);
-
+    // כש-Home נטען – ניקוי nickname מה-session
     useEffect(() => {
-        // טעינה ראשונית + האזנה לשינויים מאזור הניהול
-        refresh();
-        const handler = () => refresh();
-        window.addEventListener("categories-changed", handler);
-        return () => window.removeEventListener("categories-changed", handler);
-    }, [refresh]);
+        sessionStorage.removeItem("nickname");
+        window.dispatchEvent(new Event("nickname-changed"));
+    }, []);
 
-    function handleStart(e) {
-        e.preventDefault();
-        const nick = (nickname || "").trim();
-        if (!nick) return toastBus.show("Please enter a nickname.", "warning");
-        if (!category) return toastBus.show("Please choose a category.", "warning");
-        if (!counts[category]) {
-            return toastBus.show("This category has no words yet.", "warning");
+    // טוען קטגוריות + מפה של ספירות בקריאה אחת
+    const loadAll = useCallback(async () => {
+        try {
+            const cats = await api.getCategories();
+            const arr = Array.isArray(cats) ? cats : [];
+            setCategories(arr);
+
+            // מפה כמו { animals: 3, names: 0, ... }
+            const map = (await api.getWordCounts()) || {};
+            // ודא שיש מפתחות גם לקטגוריות שעדיין אין להן רשומה במפה
+            const fullMap = Object.fromEntries(arr.map((c) => [c, Number(map[c] || 0)]));
+            setCounts(fullMap);
+
+            if (selected && !arr.includes(selected)) setSelected("");
+        } catch {
+            /* request() כבר מציג toast */
+        }
+    }, [selected]);
+
+    useEffect(() => { loadAll(); }, [loadAll]);
+
+    function startGame(e) {
+        e?.preventDefault?.();
+
+        const name = (nickname || "").trim();
+        if (!NICK_RX.test(name)) {
+            toastBus.show("Nickname must be 2–20 chars (letters/digits/space/-/_).", "warning");
+            return;
+        }
+        if (!selected) {
+            toastBus.show("Please choose a category.", "warning");
+            return;
+        }
+        if ((counts[selected] || 0) === 0) {
+            toastBus.show("Chosen category has no words yet.", "warning");
+            return;
         }
 
-        sessionStorage.setItem("nickname", nick);
+        sessionStorage.setItem("nickname", name);
         window.dispatchEvent(new Event("nickname-changed"));
-        navigate(`/game?category=${encodeURIComponent(category)}`);
+        navigate(`/game?category=${encodeURIComponent(selected)}`);
     }
 
+    const canPlay = Boolean(nickname.trim()) && Boolean(selected) && (counts[selected] || 0) > 0;
+
     return (
-        <section className="rounded-4 p-4 p-md-5 bg-secondary-subtle bg-gradient">
+        <div className="container py-4">
             <div className="row justify-content-center">
-                <div className="col-md-10 col-lg-8">
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                        <span className="fs-3">🔤</span>
-                        <h1 className="h4 m-0">Welcome to the Word Game</h1>
-                    </div>
-                    <p className="text-muted mb-4">
-                        Guess the word (mix of Hangman &amp; Wordle). Choose a category and start!
-                    </p>
-
-                    <form className="row g-3" onSubmit={handleStart}>
-                        <div className="col-12">
-                            <div className="form-floating">
-                                <input
-                                    id="nick"
-                                    className="form-control"
-                                    maxLength={20}
-                                    value={nickname}
-                                    onChange={(e) => setNickname(e.target.value)}
-                                    placeholder="Your nickname"
-                                />
-                                <label htmlFor="nick">Nickname</label>
+                <div className="col-12 col-lg-10">
+                    <div className="card border-0 shadow-sm rounded-4">
+                        <div className="card-body p-4 p-md-5 bg-light-subtle rounded-4">
+                            <div className="d-flex align-items-center mb-2">
+                                <span className="me-3" style={{ fontSize: 28 }}>🔤</span>
+                                <h3 className="m-0">Welcome to the Word Game</h3>
                             </div>
-                            <div className="form-text">Will be used for the leaderboard.</div>
-                        </div>
+                            <div className="text-muted mb-4">
+                                Guess the word (mix of <em>Hangman</em> &amp; <em>Wordle</em>). Choose a category and start!
+                            </div>
 
-                        <div className="col-12">
-                            <label className="form-label">Category</label>
-                            <select
-                                className="form-select"
-                                value={category}
-                                onChange={(e) => setCategory(e.target.value)}
-                            >
-                                <option value="">Choose…</option>
-                                {categories.map((c) => {
-                                    const empty = !counts[c];
-                                    return (
-                                        <option key={c} value={c} disabled={empty}>
-                                            {c}
-                                            {empty ? " (empty)" : ""}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-
-                            <div className="form-text">Categories with 0 words are disabled.</div>
-
-                            {categories.length === 0 && (
-                                <div className="alert alert-light border mt-2 mb-0">
-                                    No categories yet — add some in{" "}
-                                    <a className="alert-link" href="/admin">Admin</a>.
+                            <form className="row gy-3" onSubmit={startGame}>
+                                <div className="col-12">
+                                    <label className="form-label">Nickname</label>
+                                    <input
+                                        className="form-control"
+                                        placeholder="Nickname"
+                                        value={nickname}
+                                        onChange={(e) => setNickname(e.target.value)}
+                                        maxLength={20}
+                                    />
+                                    <div className="form-text">Will be used for the leaderboard.</div>
                                 </div>
-                            )}
-                        </div>
 
-                        <div className="col-12 d-flex gap-2">
-                            <button className="btn btn-success" type="submit">
-                                Start Game
-                            </button>
+                                <div className="col-12">
+                                    <label className="form-label">Category</label>
+                                    <select
+                                        className="form-select"
+                                        value={selected}
+                                        onChange={(e) => setSelected(e.target.value)}
+                                    >
+                                        <option value="">Choose...</option>
+                                        {categories.map((c) => {
+                                            const count = counts[c] || 0;
+                                            return (
+                                                <option key={c} value={c} disabled={count === 0}>
+                                                    {c} {count === 0 ? "(0 words)" : `(${count})`}
+                                                </option>
+                                            );
+                                        })}
+                                    </select>
+                                    <div className="form-text">Categories with 0 words are disabled.</div>
+                                </div>
+
+                                <div className="col-12">
+                                    <button className="btn btn-success" type="submit" disabled={!canPlay}>
+                                        Start Game
+                                    </button>
+                                </div>
+                            </form>
+
                         </div>
-                    </form>
+                    </div>
                 </div>
             </div>
-        </section>
+        </div>
     );
 }

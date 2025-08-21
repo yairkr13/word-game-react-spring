@@ -45,24 +45,10 @@ export const api = {
         }),
 
     // --- מילים ---
-    // שימו לב: 404 => [] (אין מילים בקטגוריה), בלי טוסט שגיאה
-    getWordsByCategory: async (category) => {
-        const url = `${BASE}/words?category=${encodeURIComponent(category)}`;
-        const res = await fetch(url, { headers: { "Content-Type": "application/json" } });
-
-        if (res.status === 404) return []; // קטגוריה קיימת אך ללא מילים
-        if (!res.ok) {
-            const text = await res.text();
-            // מציגים טוסט רק כאן כי זו שגיאה אמיתית (לא 404)
-            toastBus.show("Server error: " + (text || `HTTP ${res.status}`), "danger");
-            throw new Error(text || `HTTP ${res.status}`);
-        }
-
-        const ct = (res.headers.get("content-type") || "").toLowerCase();
-        if (!ct.includes("application/json")) return [];
-        const text = await res.text();
-        return text ? JSON.parse(text) : [];
-    },
+    // ה־backend מחזיר 200 עם [] כשאין מילים — אין צורך ב־fetch ידני/404
+    getWordsByCategory: (category) =>
+        request(`/words?category=${encodeURIComponent(category)}`) // [] אם אין
+            .then((arr) => (Array.isArray(arr) ? arr : [])),
 
     getRandomWord: (category) =>
         request(`/words/random?category=${encodeURIComponent(category)}`),
@@ -78,6 +64,7 @@ export const api = {
             `/words/${encodeURIComponent(category)}/${encodeURIComponent(word)}`,
             { method: "DELETE" }
         ),
+    getWordCounts: () => request("/words/counts"),
 
     // --- ציונים ---
     submitScore: (nickname, score) =>

@@ -1,165 +1,176 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { api } from "../../services/api";
 import { toastBus } from "../../components/layout/ToastCenter";
-import { list as listWords, add as addWord, remove as removeWord } from "../../services/wordsService";
 
-const AZ = /^[a-z]+$/i;
+const AZ = /^[A-Za-z]+$/;
 
-export default function WordsPanel({ selected, onWordsChanged = () => {} }) {
-    const [words, setWords] = useState([]);
-    const [newWord, setNewWord] = useState("");
-    const [newHint, setNewHint] = useState("");
-    const [loadingList, setLoadingList] = useState(false);
-    const [adding, setAdding] = useState(false);
-    const [removing, setRemoving] = useState(null);
+export default function WordsPanel({ selected, onWordsChanged }) {
+    const category = useMemo(() => (selected || "").trim().toLowerCase(), [selected]);
 
-    // טוען רשימת מילים עבור הקטגוריה הנבחרת (ASYNC)
+    const [rows, setRows] = useState([]);        // [{word, hint}]
+    const [loading, setLoading] = useState(false);
+
+    const [word, setWord] = useState("");
+    const [hint, setHint] = useState("");
+    const [isAdding, setIsAdding] = useState(false);
+    const [deleting, setDeleting] = useState(null); // word being deleted
+
+    // load words for the selected category
     useEffect(() => {
-        let alive = true;
-        async function load() {
-            if (!selected) { setWords([]); return; }
-            setLoadingList(true);
-            try {
-                const data = await listWords(selected);
-                if (alive) setWords(Array.isArray(data) ? data : []);
-            } catch (e) {
-                if (alive) {
-                    setWords([]);
-                    toastBus.show(e?.message || "Error loading words", "warning");
-                }
-            } finally {
-                if (alive) setLoadingList(false);
-            }
+        if (!category) {
+            setRows([]);
+            return;
         }
-        load();
-        return () => { alive = false; };
-    }, [selected]);
+        (async () => {
+            setLoading(true);
+            try {
+                const list = await api.getWordsByCategory(category); // 404 => []
+                setRows(Array.isArray(list) ? list : []);
+            } finally {
+                setLoading(false);
+            }
+        })();
+    }, [category, onWordsChanged]); // onWordsChanged trigger will refresh list after add/delete
 
-    async function onAddWord(e) {
-        e.preventDefault();
-        if (!selected) return toastBus.show("Choose a category first.", "warning");
+    async function handleAdd(e) {
+        e?.preventDefault?.();
+        if (!category) return;
 
-        const w = (newWord || "").trim().toLowerCase();
-        const h = (newHint || "").trim();
+        const w = (word || "").trim();
+        const h = (hint || "").trim();
 
         if (w.length < 2 || w.length > 20 || !AZ.test(w)) {
-            return toastBus.show("Word must be 2–20 letters (A–Z).", "warning");
+            toastBus.show("Word must be 2–20 letters (A–Z).", "warning");
+            return;
         }
-        if (!h) return toastBus.show("Hint is required.", "warning");
+        if (!h) {
+            toastBus.show("Hint is required.", "warning");
+            return;
+        }
 
         try {
-            setAdding(true);
-            const { ok, error } = await addWord(selected, w, h);
-            if (!ok) return toastBus.show(error || "Failed to add word.", "warning");
-
-            setNewWord("");
-            setNewHint("");
-
-            // טען מחדש אחרי הוספה
-            const data = await listWords(selected);
-            setWords(Array.isArray(data) ? data : []);
-
-            onWordsChanged(); // עדכון הבאדג'ים ב־Admin
+            setIsAdding(true);
+            await api.addWord(category, w, h);
+            setWord("");
+            setHint("");
+            await refresh();
+            onWordsChanged?.();
             toastBus.show("Word added.", "success");
+        } catch {
+            // toast כבר מוצג מתוך request()
         } finally {
-            setAdding(false);
+            setIsAdding(false);
         }
     }
 
-    async function onDeleteWord(w) {
+    async function handleDelete(w) {
+        if (!category || !w) return;
         try {
-            setRemoving(w);
-            const { ok, error } = await removeWord(selected, w);
-            if (!ok) {
-                toastBus.show(error || "Failed to remove word.", "warning");
-                return;
-            }
-
-            // טען מחדש אחרי מחיקה
-            const data = await listWords(selected);
-            setWords(Array.isArray(data) ? data : []);
-
-            onWordsChanged(); // עדכון הבאדג'ים ב־Admin
-            toastBus.show("Word removed.", "success");
+            setDeleting(w);
+            await api.deleteWord(category, w);
+            await refresh();
+            onWordsChanged?.();
+            toastBus.show("Word deleted.", "success");
+        } catch {
+            // toast מתוך request()
         } finally {
-            setRemoving(null);
+            setDeleting(null);
         }
+    }
+
+    async function refresh() {
+        if (!category) return;
+        setLoading(true);
+        try {
+            const list = await api.getWordsByCategory(category);
+            setRows(Array.isArray(list) ? list : []);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    if (!category) {
+        return (
+            <div className="card border-0 shadow-sm rounded-4 h-100">
+                <div className="card-header bg-transparent border-bottom">
+                    <h5 className="m-0 d-flex align-items-center gap-2">
+                        <span>📝</span> <span>Manage Words</span>
+                    </h5>
+                </div>
+                <div className="card-body">
+                    <div className="text-muted">Choose a category to view its words.</div>
+                </div>
+            </div>
+        );
     }
 
     return (
         <div className="card border-0 shadow-sm rounded-4 h-100">
-            <div className="card-header bg-transparent border-bottom">
+            <div className="card-header bg-transparent border-bottom d-flex align-items-center gap-2">
                 <h5 className="m-0 d-flex align-items-center gap-2">
                     <span>📝</span> <span>Manage Words</span>
-                    {selected && (
-                        <span className="badge text-bg-light border ms-2 text-capitalize">{selected}</span>
-                    )}
                 </h5>
+                <span className="badge text-bg-secondary ms-2 text-uppercase">{category}</span>
             </div>
 
             <div className="card-body">
-                {/* הוספת מילה + רמז */}
-                <form className="row g-2 align-items-stretch" onSubmit={onAddWord}>
-                    <div className="col-md-5">
+                {/* add form */}
+                <form className="row g-2 align-items-stretch" onSubmit={handleAdd}>
+                    <div className="col-md-6">
                         <input
                             className="form-control"
-                            value={newWord}
-                            onChange={(e) => setNewWord(e.target.value)}
-                            maxLength={20}
                             placeholder="Word (A–Z, 2–20)"
-                            disabled={!selected || adding}
+                            maxLength={20}
+                            value={word}
+                            onChange={(e) => setWord(e.target.value)}
                         />
                     </div>
-                    <div className="col-md-5">
+                    <div className="col-md-4">
                         <input
                             className="form-control"
-                            value={newHint}
-                            onChange={(e) => setNewHint(e.target.value)}
-                            maxLength={80}
                             placeholder="Hint (required)"
-                            disabled={!selected || adding}
+                            value={hint}
+                            onChange={(e) => setHint(e.target.value)}
                         />
                     </div>
                     <div className="col-md-2 d-grid">
-                        <button className="btn btn-success" type="submit" disabled={!selected || adding}>
-                            {adding ? "Adding…" : "Add"}
+                        <button className="btn btn-success" type="submit" disabled={isAdding}>
+                            {isAdding ? "Adding…" : "Add"}
                         </button>
                     </div>
                 </form>
 
-                <hr className="my-3" />
+                <hr className="my-4" />
 
-                {/* רשימת מילים */}
-                {!selected ? (
-                    <div className="alert alert-light border mb-0">Choose a category to view its words.</div>
-                ) : loadingList ? (
-                    <div className="d-flex align-items-center gap-2">
-                        <div className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></div>
-                        <span>Loading words…</span>
+                {/* list */}
+                {loading ? (
+                    <div className="text-center py-4">
+                        <div className="spinner-border" role="status" />
                     </div>
-                ) : words.length === 0 ? (
+                ) : rows.length === 0 ? (
                     <div className="alert alert-light border mb-0">No words yet.</div>
                 ) : (
                     <div className="table-responsive">
-                        <table className="table table-sm table-hover align-middle mb-0">
-                            <thead>
+                        <table className="table table-hover align-middle">
+                            <thead className="table-light">
                             <tr>
-                                <th style={{ width: "25%" }}>Word</th>
+                                <th style={{ width: "30%" }}>Word</th>
                                 <th>Hint</th>
-                                <th style={{ width: "1px" }}></th>
+                                <th style={{ width: 120 }} />
                             </tr>
                             </thead>
                             <tbody>
-                            {words.map(({ word, hint }) => (
-                                <tr key={word}>
-                                    <td className="text-uppercase fw-semibold">{word}</td>
-                                    <td className="text-muted">{hint || <em>(none)</em>}</td>
+                            {rows.map((r) => (
+                                <tr key={r.word}>
+                                    <td className="text-uppercase fw-semibold">{r.word}</td>
+                                    <td className="text-muted">{r.hint}</td>
                                     <td className="text-end">
                                         <button
                                             className="btn btn-sm btn-outline-danger"
-                                            onClick={() => onDeleteWord(word)}
-                                            disabled={removing === word}
+                                            onClick={() => handleDelete(r.word)}
+                                            disabled={deleting === r.word}
                                         >
-                                            {removing === word ? "Deleting…" : "Delete"}
+                                            {deleting === r.word ? "Deleting…" : "Delete"}
                                         </button>
                                     </td>
                                 </tr>
