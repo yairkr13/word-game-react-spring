@@ -1,7 +1,7 @@
+// frontend/src/hooks/useGameEngine.js
 import { useEffect, useRef, useState } from "react";
 import { toastBus } from "../components/layout/ToastCenter";
-import { pickRandomByCategory } from "../services/localWords";
-import { addScore } from "../services/score";
+import { api } from "../services/api";
 
 function buildMask(word) { return word.split("").map(() => "_").join(" "); }
 function isSolved(mask, word) { return mask.split(" ").join("") === word; }
@@ -13,11 +13,11 @@ export default function useGameEngine({ nickname, category, onLeave }) {
     const [hintUsed, setHintUsed] = useState(false);
 
     const [secretWord, setSecretWord] = useState("");
-    const [revealed, setRevealed] = useState("");
+    const [revealed, setRevealed] = useState("");          // ← פה הייתה הטעות
     const [status, setStatus] = useState("playing");
     const [hint, setHint] = useState("");
 
-    // NEW: ניקוד + סטים לצביעה
+    // ניקוד + סטים לצביעה
     const [score, setScore] = useState(0);
     const [correctLetters, setCorrectLetters] = useState(new Set());
     const [wrongLetters, setWrongLetters] = useState(new Set());
@@ -25,56 +25,61 @@ export default function useGameEngine({ nickname, category, onLeave }) {
     const inputRef = useRef(null);
     const savedRef = useRef(false);
 
+    // טיימר
     useEffect(() => {
         if (status !== "playing") return;
         const t = setInterval(() => setSeconds((s) => s + 1), 1000);
         return () => clearInterval(t);
     }, [status]);
 
+    // שמירת ניקוד לבקאנד כשמנצחים
     useEffect(() => {
         if (status === "won" && !savedRef.current) {
             savedRef.current = true;
-            try {
-                addScore({
-                    nickname,
-                    score,
-                    seconds,
-                    attempts,
-                    category,
-                    word: secretWord,
-                    date: new Date().toISOString(),
-                });
-            } catch (e) {
-                // לא קריטי — אפשר להראות toast אם תרצה
-            }
+            (async () => {
+                try {
+                    await api.submitScore(nickname, score); // POST /api/scores
+                } catch (e) {
+                    // כבר יוצג toast מתוך request(); לא עוצר את ה־UI
+                }
+            })();
         }
-    }, [status, nickname, score, seconds, attempts, category, secretWord]);
+    }, [status, nickname, score]);
 
+    // טעינת מילה אקראית מהשרת לפי קטגוריה
     useEffect(() => {
         if (!nickname || !category) return;
-        const chosen = pickRandomByCategory(category);
-        if (!chosen) {
-            toastBus.show("No words found for this category. Please choose another.", "danger");
-            onLeave?.();
-            return;
-        }
 
-        const w = String(chosen.word || "").toUpperCase();
-        setSecretWord(w);
-        setHint(chosen.hint || "");
-        setRevealed(buildMask(w));
-        setStatus("playing");
-        setAttempts(0);
-        setHintUsed(false);
-        setSeconds(0);
-        setScore(0);                            // reset score
-        setCorrectLetters(new Set());
-        setWrongLetters(new Set());
+        (async () => {
+            try {
+                const chosen = await api.getRandomWord(category); // {category, word, hint}
+                if (!chosen || !chosen.word) {
+                    toastBus.show("No words found for this category. Please choose another.", "danger");
+                    onLeave?.();
+                    return;
+                }
 
-        if (inputRef.current) {
-            inputRef.current.value = "";
-            inputRef.current.focus();
-        }
+                const w = String(chosen.word || "").toUpperCase();
+                setSecretWord(w);
+                setHint(chosen.hint || "");
+                setRevealed(buildMask(w));
+                setStatus("playing");
+                setAttempts(0);
+                setHintUsed(false);
+                setSeconds(0);
+                setScore(0);
+                setCorrectLetters(new Set());
+                setWrongLetters(new Set());
+
+                if (inputRef.current) {
+                    inputRef.current.value = "";
+                    inputRef.current.focus();
+                }
+            } catch (err) {
+                // 404 או שגיאת רשת יגיעו לכאן; כבר היה toast בתוך request()
+                onLeave?.();
+            }
+        })();
     }, [nickname, category, onLeave]);
 
     // מחזיר כמה אותיות נחשפו/האם נפתרה/האם המילה היתה נכונה
@@ -205,6 +210,6 @@ export default function useGameEngine({ nickname, category, onLeave }) {
         inputRef,
         handleGuess, handleLetterGuess, handleHint, handleLeave,
         correctLetters, wrongLetters,
-        score, // 👈 חדש
+        score,
     };
 }

@@ -1,28 +1,35 @@
-import * as http from "./httpWords";
-import * as localSrc from "./localWords";
+const base = "/api/words";
 
-// בוחר מקור נתונים: localStorage או HTTP (אפשר להחליף דרך localStorage.setItem('dataSource', 'http'))
-const ds = (localStorage.getItem("dataSource") ||
-    process.env.REACT_APP_DATA_SOURCE ||
-    "local").toLowerCase();
-const useHttp = ds === "http";
+export async function list(category) {
+    const res = await fetch(`${base}?category=${encodeURIComponent(category)}`);
+    if (res.status === 404) return [];           // אין מילים בקטגוריה
+    if (!res.ok) throw new Error(`list failed: ${res.status}`);
+    return await res.json();                     // [{word, hint}]
+}
 
-// --- API אחיד שהפרונט משתמש בו ---
+export async function random(category) {
+    const res = await fetch(`${base}/random?category=${encodeURIComponent(category)}`);
+    if (res.status === 404) return null;         // NO_WORDS_IN_CATEGORY
+    if (!res.ok) throw new Error(`random failed: ${res.status}`);
+    return await res.json();                     // {category, word, hint}
+}
 
-export const list = async (category) =>
-    useHttp ? http.list(category) : Promise.resolve(localSrc.listWords(category));
+export async function add(category, word, hint) {
+    const res = await fetch(base, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, word, hint }),
+    });
+    if (res.status === 201) return { ok: true };
+    if (res.status === 409) return { ok: false, error: "DUPLICATE_OR_INVALID" };
+    return { ok: false, error: `HTTP_${res.status}` };
+}
 
-export const add = async (category, word, hint) =>
-    useHttp ? http.add(category, word, hint) : Promise.resolve(localSrc.addWord(category, word, hint));
-
-export const remove = async (category, word) =>
-    useHttp ? http.remove(category, word) : Promise.resolve(localSrc.removeWord(category, word));
-
-export const removeByCategory = async (category) =>
-    useHttp ? Promise.resolve({ ok: true }) : Promise.resolve(localSrc.removeCategory(category));
-
-export const random = async (category) => {
-    if (useHttp) return http.random(category);
-    const r = localSrc.pickRandomByCategory(category);
-    return r ? { word: r.word, hint: r.hint } : null;
-};
+export async function remove(category, word) {
+    const res = await fetch(`${base}/${encodeURIComponent(category)}/${encodeURIComponent(word)}`, {
+        method: "DELETE",
+    });
+    if (res.status === 204) return { ok: true };
+    if (res.status === 404) return { ok: false, error: "WORD_NOT_FOUND" };
+    return { ok: false, error: `HTTP_${res.status}` };
+}

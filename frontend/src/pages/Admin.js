@@ -1,9 +1,7 @@
 // frontend/src/pages/Admin.js
 import React, { useEffect, useState, useCallback } from "react";
 import { toastBus } from "../components/layout/ToastCenter";
-
-import * as categoriesSvc from "../services/categoriesService";
-import * as wordsSvc from "../services/wordsService";
+import { api } from "../services/api";
 
 import CategoriesPanel from "./admin/CategoriesPanel";
 import WordsPanel from "./admin/WordsPanel";
@@ -13,51 +11,36 @@ const AZ = /^[a-z]+$/i;
 export default function Admin() {
     const [categories, setCategories] = useState([]);
     const [selected, setSelected] = useState("");
-    const [wordsVersion, setWordsVersion] = useState(0); // טריגר לרענון ספירות
-    const [counts, setCounts] = useState({});            // { animals: 3, ... }
+    const [wordsVersion, setWordsVersion] = useState(0);
+    const [counts, setCounts] = useState({});
 
     const refreshCategories = useCallback(async ({ resetSelection = false } = {}) => {
-        const data = await categoriesSvc.getAll();
-        const arr = Array.isArray(data) ? data : [];
-        setCategories(arr);
+        try {
+            const arr = await api.getCategories();
+            const cats = Array.isArray(arr) ? arr : [];
+            setCategories(cats);
 
-        if (selected && !arr.includes(selected)) {
-                 setSelected("");
-               }
+            if (selected && !cats.includes(selected)) setSelected("");
+            if (resetSelection) setSelected("");
+        } catch (e) { /* toast כבר מטופל ב-request */ }
     }, [selected]);
 
     const refreshCounts = useCallback(async (cats) => {
         const list = cats ?? categories;
-        if (!list?.length) {
-            setCounts({});
-            return;
-        }
+        if (!list?.length) { setCounts({}); return; }
         const pairs = await Promise.all(
             list.map(async (c) => {
                 try {
-                    const w = await wordsSvc.list(c);                    // <- await (HTTP או local)
-                    return [c, Array.isArray(w) ? w.length : 0];
-                } catch {
-                    return [c, 0];
-                }
+                    const words = await api.getWordsByCategory(c);
+                    return [c, Array.isArray(words) ? words.length : 0];
+                } catch { return [c, 0]; }
             })
         );
         setCounts(Object.fromEntries(pairs));
     }, [categories]);
 
-    useEffect(() => {
-        (async () => {
-                // טעינה ראשונית בלי לאפס בחירה
-            await refreshCategories({ resetSelection: false });
-        })();
-    }, [refreshCategories]);
-
-    useEffect(() => {
-        // כל פעם שהרשימה השתנתה או שמילים השתנו -> לחשב ספירות
-        (async () => {
-            await refreshCounts();
-        })();
-    }, [categories, wordsVersion, refreshCounts]);
+    useEffect(() => { (async () => { await refreshCategories(); })(); }, [refreshCategories]);
+    useEffect(() => { (async () => { await refreshCounts(); })(); }, [categories, wordsVersion, refreshCounts]);
 
     async function handleAddCategory(nameRaw) {
         const name = (nameRaw || "").trim().toLowerCase();
@@ -65,33 +48,36 @@ export default function Admin() {
             toastBus.show("Category must be 2–20 letters (A–Z).", "warning");
             return { ok: false };
         }
-
-        const { ok, error } = await categoriesSvc.add(name);       // <- await
-        if (!ok) {
-            toastBus.show(error || "Failed to add category.", "warning");
+        try {
+            await api.addCategory(name);     // ← יצירה בבקאנד
+            await refreshCategories({ resetSelection: false });
+            setSelected(name);
+            await refreshCounts();
+            toastBus.show("Category created.", "success");
+            window.dispatchEvent(new Event("categories-changed"));
+            return { ok: true };
+        } catch (e) {
+            // אם קטגוריה קיימת נקבל 409
+            toastBus.show("Category exists or invalid.", "warning");
             return { ok: false };
         }
-
-        await refreshCategories({ resetSelection: true });
-        await refreshCounts();
-        toastBus.show("Category added.", "success");
-        window.dispatchEvent(new Event("categories-changed"));
-        return { ok: true };
     }
 
     async function handleDeleteCategory(cat) {
-        await wordsSvc.removeByCategory(cat);                      // <- await (ב-HTTP זו no-op)
-        await categoriesSvc.remove(cat);                           // <- await
-
-        if (selected === cat) setSelected("");
-        await refreshCategories({ resetSelection: true });
-        await refreshCounts();
-        toastBus.show("Category removed (and its words).", "success");
-        window.dispatchEvent(new Event("categories-changed"));
-        return { ok: true };
+        try {
+            await api.deleteCategory(cat);   // ← מוחק גם את כל המילים בשרת
+            if (selected === cat) setSelected("");
+            await refreshCategories({ resetSelection: true });
+            await refreshCounts();
+            toastBus.show("Category removed (and its words).", "success");
+            window.dispatchEvent(new Event("categories-changed"));
+            return { ok: true };
+        } catch (e) {
+            toastBus.show("Failed to remove category.", "danger");
+            return { ok: false };
+        }
     }
 
-    // נסמך על ה-counts מה-state ולא על קריאה בזמן render
     const countFor = useCallback((c) => counts[c] || 0, [counts]);
 
     return (
@@ -106,12 +92,13 @@ export default function Admin() {
                     countFor={countFor}
                 />
             </div>
-
             <div className="col-lg-7">
                 <WordsPanel
                     selected={selected}
-                    onWordsChanged={() => {
+                    onWordsChanged={async () => {
                         setWordsVersion((v) => v + 1);
+                        await refreshCategories();
+                        await refreshCounts();
                         window.dispatchEvent(new Event("categories-changed"));
                     }}
                 />
