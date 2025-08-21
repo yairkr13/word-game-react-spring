@@ -17,13 +17,13 @@ export default function Admin() {
     const [counts, setCounts] = useState({});            // { animals: 3, ... }
 
     const refreshCategories = useCallback(async ({ resetSelection = false } = {}) => {
-        const data = await categoriesSvc.getAll();                 // <- await (HTTP או local)
+        const data = await categoriesSvc.getAll();
         const arr = Array.isArray(data) ? data : [];
         setCategories(arr);
 
-        if (resetSelection || (selected && !arr.includes(selected))) {
-            setSelected("");
-        }
+        if (selected && !arr.includes(selected)) {
+                 setSelected("");
+               }
     }, [selected]);
 
     const refreshCounts = useCallback(async (cats) => {
@@ -46,9 +46,9 @@ export default function Admin() {
     }, [categories]);
 
     useEffect(() => {
-        // טעינת קטגוריות ראשונית
         (async () => {
-            await refreshCategories({ resetSelection: true });
+                // טעינה ראשונית בלי לאפס בחירה
+            await refreshCategories({ resetSelection: false });
         })();
     }, [refreshCategories]);
 

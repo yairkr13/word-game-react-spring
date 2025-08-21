@@ -2,8 +2,8 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toastBus } from "../components/layout/ToastCenter";
 
-import { getAll as getLocalCategories } from "../services/localCategories";
-import { list as listWords } from "../services/wordsService";
+import * as categoriesSvc from "../services/categoriesService";
+import * as wordsSvc from "../services/wordsService";
 
 export default function Home() {
     const [nickname, setNickname] = useState("");
@@ -12,27 +12,39 @@ export default function Home() {
     const [counts, setCounts] = useState({});
     const navigate = useNavigate();
 
-    const refreshCategories = useCallback(() => {
-        const data = getLocalCategories();
+    const refresh = useCallback(async () => {
+        // טען קטגוריות (מה־service המאוחד – HTTP או local)
+        const data = await categoriesSvc.getAll();
         const cats = Array.isArray(data) ? data : [];
         setCategories(cats);
 
-        const map = Object.fromEntries(
-            cats.map((c) => [c, (listWords(c) || []).length])
+        // ספר מילים בכל קטגוריה באופן אסינכרוני
+        const pairs = await Promise.all(
+            cats.map(async (c) => {
+                try {
+                    const w = await wordsSvc.list(c);
+                    return [c, Array.isArray(w) ? w.length : 0];
+                } catch {
+                    return [c, 0];
+                }
+            })
         );
+        const map = Object.fromEntries(pairs);
         setCounts(map);
 
+        // נקה בחירה אם הקטגוריה כבר לא קיימת / ריקה
         if (category && (!map[category] || !cats.includes(category))) {
             setCategory("");
         }
     }, [category]);
 
     useEffect(() => {
-        refreshCategories();
-        const handler = () => refreshCategories();
+        // טעינה ראשונית + האזנה לשינויים מאזור הניהול
+        refresh();
+        const handler = () => refresh();
         window.addEventListener("categories-changed", handler);
         return () => window.removeEventListener("categories-changed", handler);
-    }, [refreshCategories]);
+    }, [refresh]);
 
     function handleStart(e) {
         e.preventDefault();
@@ -88,7 +100,8 @@ export default function Home() {
                                     const empty = !counts[c];
                                     return (
                                         <option key={c} value={c} disabled={empty}>
-                                            {c}{empty ? " (empty)" : ""}
+                                            {c}
+                                            {empty ? " (empty)" : ""}
                                         </option>
                                     );
                                 })}
