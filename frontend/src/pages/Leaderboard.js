@@ -2,7 +2,15 @@
 import { useEffect, useState, useId } from "react";
 import { api } from "../services/api";
 
+/**
+ * @typedef {Object} ScoreRow
+ * @property {string} nickname
+ * @property {number} score
+ * @property {string} [submittedAt] // ISO string from backend (optional)
+ */
+
 export default function Leaderboard() {
+    /** @type {[ScoreRow[], Function]} */
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -14,14 +22,16 @@ export default function Leaderboard() {
         try {
             setError("");
             setLoading(true);
+            /** @type {ScoreRow[]|any} */
             const data = await api.getTopScores(10);
-            const arr = Array.isArray(data) ? data : [];
+            const arr = Array.isArray(data) ? /** @type {ScoreRow[]} */ (data) : [];
+
             setRows(
                 [...arr].sort(
                     (a, b) =>
                         (b.score ?? 0) - (a.score ?? 0) ||
                         // אם אין submittedAt – מציבים 0 כדי שלא ישבור את המיון
-                        (new Date(a.submittedAt || 0) - new Date(b.submittedAt || 0)) ||
+                        (new Date(a?.submittedAt || 0) - new Date(b?.submittedAt || 0)) ||
                         String(a.nickname || "").localeCompare(String(b.nickname || ""))
                 )
             );
@@ -33,7 +43,9 @@ export default function Leaderboard() {
     }
 
     useEffect(() => {
-        fetchLeaderboard();
+        // מונע אזהרת "Promise returned from fetchLeaderboard is ignored"
+        void fetchLeaderboard();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     async function doReset() {
@@ -92,8 +104,8 @@ export default function Leaderboard() {
                                 const trophy = ["🥇", "🥈", "🥉"][i] || "🏆";
                                 const cardPadding = i === 0 ? "py-4" : "py-3";
                                 const rank = i + 1;
-                                const key = `${String(s.nickname || "").toLowerCase()}-${s.submittedAt ?? i}`;
-                                const dt = s.submittedAt ? new Date(s.submittedAt) : null;
+                                const key = `${String(s.nickname || "").toLowerCase()}-${s?.submittedAt ?? i}`;
+                                const dt = s?.submittedAt ? new Date(s.submittedAt) : null;
 
                                 return (
                                     <div key={key} className={`col-12 col-md-4 ${orderMd}`}>
@@ -126,7 +138,6 @@ export default function Leaderboard() {
                                 <div className="table-responsive">
                                     <table className="table table-striped table-hover mb-0 text-center align-middle" aria-describedby={tableCaptionId}>
                                         <caption id={tableCaptionId} className="text-muted">
-                                            Ranking of players by highest score (unique nickname).
                                         </caption>
                                         <thead className="table-light">
                                         <tr>
@@ -138,8 +149,8 @@ export default function Leaderboard() {
                                         </thead>
                                         <tbody>
                                         {rest.map((s, idx) => {
-                                            const key = `${String(s.nickname || "").toLowerCase()}-${s.submittedAt ?? idx}`;
-                                            const dt = s.submittedAt ? new Date(s.submittedAt) : null;
+                                            const key = `${String(s.nickname || "").toLowerCase()}-${s?.submittedAt ?? idx}`;
+                                            const dt = s?.submittedAt ? new Date(s.submittedAt) : null;
                                             return (
                                                 <tr key={key}>
                                                     <td>{idx + 4}</td>
@@ -163,7 +174,7 @@ export default function Leaderboard() {
                         No players yet — play a round and claim the top spot!
                     </div>
                 )}
-                {/* כפתור איפוס + אישור Inline */}
+
                 {/* Reset button + inline confirmation (only if there are rows) */}
                 {rows.length > 0 && (
                     <div className="d-flex justify-content-center mt-3">
