@@ -163,26 +163,28 @@ export default function Leaderboard() {
                         No players yet — play a round and claim the top spot!
                     </div>
                 )}
-
                 {/* כפתור איפוס + אישור Inline */}
-                <div className="d-flex justify-content-center mt-3">
-                    {!confirmReset ? (
-                        <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            onClick={() => setConfirmReset(true)}
-                            aria-label="Reset leaderboard"
-                        >
-                            Reset Leaderboard
-                        </button>
-                    ) : (
-                        <div className="d-flex gap-2 align-items-center" role="group" aria-label="Confirm reset leaderboard">
-                            <span className="text-muted">Reset leaderboard?</span>
-                            <button type="button" className="btn btn-danger btn-sm" onClick={doReset}>Confirm</button>
-                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirmReset(false)}>Cancel</button>
-                        </div>
-                    )}
-                </div>
+                {/* Reset button + inline confirmation (only if there are rows) */}
+                {rows.length > 0 && (
+                    <div className="d-flex justify-content-center mt-3">
+                        {!confirmReset ? (
+                            <button
+                                type="button"
+                                className="btn btn-outline-danger"
+                                onClick={() => setConfirmReset(true)}
+                                aria-label="Reset leaderboard"
+                            >
+                                Reset Leaderboard
+                            </button>
+                        ) : (
+                            <div className="d-flex gap-2 align-items-center" role="group" aria-label="Confirm reset leaderboard">
+                                <span className="text-muted">Reset leaderboard?</span>
+                                <button type="button" className="btn btn-danger btn-sm" onClick={doReset}>Confirm</button>
+                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirmReset(false)}>Cancel</button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </main>
     );

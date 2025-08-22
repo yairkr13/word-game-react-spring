@@ -6,6 +6,7 @@ import Game from "./pages/Game";
 import Leaderboard from "./pages/Leaderboard";
 import Admin from "./pages/Admin";
 import About from "./pages/About";
+import NotFound from "./pages/NotFound";
 
 import ToastCenter from "./components/layout/ToastCenter";
 import AppNavbar from "./components/layout/AppNavbar";
@@ -23,6 +24,7 @@ export default function App() {
                     <Route path="/leaderboard" element={<Leaderboard />} />
                     <Route path="/admin" element={<Admin />} />
                     <Route path="/about" element={<About />} />
+                    <Route path="*" element={<NotFound />} />
                 </Routes>
             </div>
         </BrowserRouter>
