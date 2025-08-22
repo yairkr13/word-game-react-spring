@@ -6,8 +6,10 @@ import jakarta.validation.constraints.Size;
 import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
+import java.io.Serial;
 
 public class WordEntry implements Serializable {
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private String id;
@@ -50,8 +52,7 @@ public class WordEntry implements Serializable {
 
     @Override public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof WordEntry)) return false;
-        WordEntry that = (WordEntry) o;
+        if (!(o instanceof WordEntry that)) return false;
         return Objects.equals(id, that.id);
     }
 

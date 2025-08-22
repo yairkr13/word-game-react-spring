@@ -1,6 +1,8 @@
 package hac.backendex3.services;
 
 import hac.backendex3.repositories.WordEntry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.io.*;
@@ -10,6 +12,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class WordService {
+
+    private static final Logger log = LoggerFactory.getLogger(WordService.class);
 
     // קובץ בינארי לפי דרישת התרגיל
     private static final String STORE_FILE = "words.ser";
@@ -26,6 +30,8 @@ public class WordService {
         return new ArrayList<>(store.values());
     }
 
+    // אם ה־IDE מתעקש שזה "לא בשימוש" אצלך, אפשר להפעיל את השורה הבאה:
+    // @SuppressWarnings("unused")
     public List<String> getCategories() {
         return store.values().stream()
                 .map(WordEntry::getCategory)
@@ -66,6 +72,8 @@ public class WordService {
         return removed;
     }
 
+    // אם ה־IDE מתעקש שזה "לא בשימוש", אפשר להפעיל:
+    // @SuppressWarnings("unused")
     public synchronized WordEntry updateWordById(String id, WordEntry entry) {
         WordEntry current = store.get(id);
         if (current == null) return null;
@@ -76,6 +84,8 @@ public class WordService {
         return current;
     }
 
+    // אם ה־IDE מתעקש שזה "לא בשימוש", אפשר להפעיל:
+    // @SuppressWarnings("unused")
     public WordEntry getWord(String word) {
         if (word == null) return null;
         return store.values().stream()
@@ -85,10 +95,12 @@ public class WordService {
 
     // ================== התמדה בינארית ==================
 
-    @SuppressWarnings("unchecked")
     private synchronized void loadFromDisk() {
         File f = new File(STORE_FILE);
-        if (!f.exists()) return;
+        if (!f.exists()) {
+            log.info("words file '{}' not found – starting with empty store", STORE_FILE);
+            return;
+        }
         try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(f))) {
             Object obj = ois.readObject();
 
@@ -99,34 +111,37 @@ public class WordService {
                 map.forEach((k, v) -> {
                     if (v instanceof List<?> list) {
                         for (Object o : list) {
-                            if (o instanceof WordEntry we) {
-                                if (we.getId() == null || we.getId().isBlank()) {
-                                    we.setId(UUID.randomUUID().toString());
-                                }
-                                tmp.put(we.getId(), we);
-                            }
+                            putIfWordEntry(tmp, o);
                         }
                     }
                 });
             } else if (obj instanceof List<?> list) {
                 // תמיכה לאחור: רק List<WordEntry>
                 for (Object o : list) {
-                    if (o instanceof WordEntry we) {
-                        if (we.getId() == null || we.getId().isBlank()) {
-                            we.setId(UUID.randomUUID().toString());
-                        }
-                        tmp.put(we.getId(), we);
-                    }
+                    putIfWordEntry(tmp, o);
                 }
             }
 
             if (!tmp.isEmpty()) {
                 store.clear();
                 store.putAll(tmp);
+                log.info("loaded {} words from '{}'", store.size(), STORE_FILE);
+            } else {
+                log.warn("words file '{}' loaded but contained no entries", STORE_FILE);
             }
         } catch (Exception e) {
             // אם הקובץ פגום – מתחילים נקי
-            e.printStackTrace();
+            log.warn("failed to load words from '{}': {}", STORE_FILE, e.toString());
+            log.debug("loadFromDisk stacktrace", e);
+        }
+    }
+
+    private static void putIfWordEntry(Map<String, WordEntry> tmp, Object o) {
+        if (o instanceof WordEntry we) {
+            if (we.getId() == null || we.getId().isBlank()) {
+                we.setId(UUID.randomUUID().toString());
+            }
+            tmp.put(we.getId(), we);
         }
     }
 
@@ -140,8 +155,10 @@ public class WordService {
                             Collectors.toList()
                     ));
             oos.writeObject(grouped);
+            log.debug("saved {} words into '{}'", store.size(), STORE_FILE);
         } catch (IOException e) {
-            e.printStackTrace();
+            log.warn("failed to save words to '{}': {}", STORE_FILE, e.toString());
+            log.debug("saveToDisk stacktrace", e);
         }
     }
 }
