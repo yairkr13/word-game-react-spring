@@ -1,42 +1,23 @@
 package hac.backendex3.repositories;
 
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
 import java.io.Serializable;
 import java.time.Instant;
-import java.util.UUID;
+import java.util.Objects;
 
-/**
- * A leaderboard entry for the game.
- * Serializable to allow ObjectStreams persistence (scores.ser).
- */
 public class ScoreEntry implements Serializable {
+    private static final long serialVersionUID = 1L;
 
-    private String id;
+    private String nickname;      // נשמר lowercase (case-insensitive)
+    private int score;            // ניקוד
+    private Instant submittedAt;  // מועד עדכון השיא
 
-    @NotEmpty
-    private String nickname;
+    public ScoreEntry() {}
 
-    @Min(0)
-    private int score;
-
-    /** Epoch millis of submission time. */
-    private long submittedAt;
-
-    public ScoreEntry() {
-        this.id = UUID.randomUUID().toString();
-        this.submittedAt = Instant.now().toEpochMilli();
-    }
-
-    public ScoreEntry(String nickname, int score) {
-        this();
+    public ScoreEntry(String nickname, int score, Instant submittedAt) {
         this.nickname = nickname;
         this.score = score;
+        this.submittedAt = submittedAt;
     }
-
-    // getters/setters
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
 
     public String getNickname() { return nickname; }
     public void setNickname(String nickname) { this.nickname = nickname; }
@@ -44,6 +25,17 @@ public class ScoreEntry implements Serializable {
     public int getScore() { return score; }
     public void setScore(int score) { this.score = score; }
 
-    public long getSubmittedAt() { return submittedAt; }
-    public void setSubmittedAt(long submittedAt) { this.submittedAt = submittedAt; }
+    public Instant getSubmittedAt() { return submittedAt; }
+    public void setSubmittedAt(Instant submittedAt) { this.submittedAt = submittedAt; }
+
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ScoreEntry)) return false;
+        ScoreEntry that = (ScoreEntry) o;
+        return Objects.equals(nickname, that.nickname);
+    }
+
+    @Override public int hashCode() {
+        return Objects.hash(nickname);
+    }
 }

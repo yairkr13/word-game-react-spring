@@ -1,73 +1,77 @@
-// src/main/java/hac/backendex3/controllers/ScoresController.java
 package hac.backendex3.controllers;
 
 import hac.backendex3.repositories.ScoreEntry;
 import hac.backendex3.services.ScoreService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
-/**
- * REST controller for the leaderboard (scores).
- * Endpoints:
- *  - POST /api/scores      : submit a new score
- *  - GET  /api/scores      : list top-N scores (default N=10)
- *  - DELETE /api/scores    : clear all scores (reset)
- */
 @RestController
 @RequestMapping("/api")
 public class ScoresController {
 
-    private final ScoreService svc;
+    private final ScoreService scoreService;
 
-    public ScoresController(ScoreService svc) {
-        this.svc = svc;
+    public ScoresController(ScoreService scoreService) {
+        this.scoreService = scoreService;
     }
 
-    /** Submit a score. Body: { "nickname": "...", "score": 123 } */
-    @PostMapping("/scores")
-    public ResponseEntity<?> submitScore(@RequestBody Map<String, Object> body) {
-        try {
-            String nickname = Objects.toString(body.get("nickname"), "").trim();
-            Integer score = (body.get("score") instanceof Number)
-                    ? ((Number) body.get("score")).intValue()
-                    : null;
-
-            if (nickname.isEmpty() || score == null || score < 0) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body(Map.of("error", "INVALID_INPUT"));
-            }
-
-            svc.submit(nickname, score);
-            return ResponseEntity.status(HttpStatus.CREATED).build();
-        } catch (Exception ex) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("error", "INVALID_INPUT"));
-        }
-    }
-
-    /** Get top-N scores, sorted desc by score (tie -> earlier wins). */
+    // GET /api/scores?limit=10  → Top N
     @GetMapping("/scores")
-    public ResponseEntity<List<Map<String, Object>>> topScores(
+    public List<ScoreEntry> getScores(
             @RequestParam(name = "limit", required = false, defaultValue = "10") int limit) {
-
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (ScoreEntry e : svc.top(limit)) {
-            out.add(Map.of(
-                    "nickname", e.getNickname(),
-                    "score", e.getScore(),
-                    "submittedAt", e.getSubmittedAt()
-            ));
-        }
-        return ResponseEntity.ok(out);
+        return scoreService.top(limit);
     }
 
-    /** Reset leaderboard (delete all scores from scores.ser). */
+    // POST /api/scores  { nickname, score }
+    @PostMapping("/scores")
+    public ResponseEntity<Map<String, Object>> submit(@Valid @RequestBody SubmitScoreRequest body) {
+        // ניקוד שלילי מותר — לא מקלמפים
+        int finalScore = body.score;
+
+        Optional<ScoreEntry> before = scoreService.all().stream()
+                .filter(s -> s.getNickname().equalsIgnoreCase(body.nickname))
+                .findFirst();
+
+        ScoreEntry after = scoreService.submit(body.nickname, finalScore);
+        boolean improved = before.map(s -> after.getScore() > s.getScore()).orElse(true);
+
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("nickname", after.getNickname());
+        resp.put("score", after.getScore());
+        resp.put("improved", improved);
+        resp.put("submittedAt", after.getSubmittedAt().toString());
+        return ResponseEntity.status(HttpStatus.CREATED).body(resp);
+    }
+
+    // DELETE /api/scores → איפוס (נוח לבדיקות)
     @DeleteMapping("/scores")
-    public ResponseEntity<Map<String, String>> resetScores() {
-        svc.clearAll();
-        return ResponseEntity.ok(Map.of("status", "scores reset"));
+    public ResponseEntity<Void> clearScores() {
+        scoreService.clearAll();
+        return ResponseEntity.noContent().build();
+    }
+
+    // ===== DTO + ולידציות קלט =====
+    public static class SubmitScoreRequest {
+        @NotBlank
+        @Size(min = 2, max = 20)
+        @Pattern(regexp = "^[A-Za-z][A-Za-z0-9_]*$",
+                message = "Nickname must start with a letter and contain only letters, digits or underscore")
+        public String nickname;
+
+        // מאפשרים ניקוד שלילי — בלי @Min(0)
+        public int score;
+
+        public SubmitScoreRequest() {}
+        public SubmitScoreRequest(String nickname, int score) {
+            this.nickname = nickname;
+            this.score = score;
+        }
     }
 }

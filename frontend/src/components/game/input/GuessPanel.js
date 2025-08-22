@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import Keyboard from "./Keyboard"; // <- חשוב
 
 export default function GuessPanel({
@@ -15,6 +15,8 @@ export default function GuessPanel({
                                        guessedLetters,
                                        wrongLetters,
                                    }) {
+    const guessId = useId(); // id יציב לשדה הניחוש
+
     // מאשר רק אותיות באנגלית
     function allowEnglishOnly(e) {
         const raw = e.target.value || "";
@@ -23,7 +25,12 @@ export default function GuessPanel({
             const pos = e.target.selectionStart || cleaned.length;
             e.target.value = cleaned;
             requestAnimationFrame(() => {
-                try { e.target.setSelectionRange(pos - (raw.length - cleaned.length), pos - (raw.length - cleaned.length)); } catch {}
+                try {
+                    e.target.setSelectionRange(
+                        pos - (raw.length - cleaned.length),
+                        pos - (raw.length - cleaned.length)
+                    );
+                } catch {}
             });
         }
     }
@@ -36,7 +43,6 @@ export default function GuessPanel({
         const value = (inputRef.current?.value || "").trim();
         if (!value) return;
 
-        // רק אות אחת או מילה באורך מדויק — אחרת עדיין שולחים, כדי שהלוגיקה תוריד ניסיון
         onGuess(e);
     }
 
@@ -57,13 +63,21 @@ export default function GuessPanel({
 
                 <form className="row g-2 justify-content-center" onSubmit={handleSubmit}>
                     <div className="col-auto">
+                        {/* label חבוי כדי לקשר ל-input ולסגור אזהרות נגישות */}
+                        <label htmlFor={guessId} className="form-label visually-hidden">
+                            Guess
+                        </label>
                         <input
+                            id={guessId}
+                            name="guess"
                             ref={inputRef}
                             className="form-control"
                             placeholder={`English only — letter or ${secretWord?.length || 0}-letter word`}
                             maxLength={32}
                             disabled={status !== "playing"}
                             onInput={allowEnglishOnly}
+                            autoComplete="off"
+                            inputMode="text"
                         />
                     </div>
                     <div className="col-auto">
@@ -90,9 +104,9 @@ export default function GuessPanel({
 
                 <Keyboard
                     disabled={status !== "playing"}
-                    onLetter={(ch) => onLetter && onLetter(ch)}
-                    guessedLetters={guessedLetters}
-                    wrongLetters={wrongLetters}
+                    onLetter={onLetter}
+                    guessedLetters={guessedLetters || []}
+                    wrongLetters={wrongLetters || []}
                 />
             </div>
         </div>

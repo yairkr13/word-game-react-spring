@@ -1,5 +1,5 @@
 // frontend/src/pages/Home.js
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../services/api";
 import { toastBus } from "../components/layout/ToastCenter";
@@ -9,7 +9,10 @@ const NICK_RX = /^[A-Za-z][A-Za-z0-9 _-]{1,19}$/; // 2–20 תווים, מתחי
 export default function Home() {
     const navigate = useNavigate();
 
-    // תמיד מתחילים ריק (לא טוענים מ-sessionStorage)
+    // ids יציבים לשדות כדי לקשר label↔input
+    const nickId = useId();
+    const catId = useId();
+
     const [nickname, setNickname] = useState("");
     const [categories, setCategories] = useState([]);   // ["animals", ...]
     const [counts, setCounts] = useState({});           // { animals: 3, ... }
@@ -80,25 +83,36 @@ export default function Home() {
                                 Guess the word (mix of <em>Hangman</em> &amp; <em>Wordle</em>). Choose a category and start!
                             </div>
 
-                            <form className="row gy-3" onSubmit={startGame}>
+                            <form className="row gy-3" onSubmit={startGame} autoComplete="off">
+                                {/* Nickname */}
                                 <div className="col-12">
-                                    <label className="form-label">Nickname</label>
+                                    <label className="form-label" htmlFor={nickId}>Nickname</label>
                                     <input
+                                        id={nickId}
+                                        name="nickname"
                                         className="form-control"
                                         placeholder="Nickname"
                                         value={nickname}
                                         onChange={(e) => setNickname(e.target.value)}
                                         maxLength={20}
+                                        aria-describedby={`${nickId}-help`}
+                                        inputMode="text"
                                     />
-                                    <div className="form-text">Will be used for the leaderboard.</div>
+                                    <div id={`${nickId}-help`} className="form-text">
+                                        Will be used for the leaderboard.
+                                    </div>
                                 </div>
 
+                                {/* Category */}
                                 <div className="col-12">
-                                    <label className="form-label">Category</label>
+                                    <label className="form-label" htmlFor={catId}>Category</label>
                                     <select
+                                        id={catId}
+                                        name="category"
                                         className="form-select"
                                         value={selected}
                                         onChange={(e) => setSelected(e.target.value)}
+                                        aria-describedby={`${catId}-help`}
                                     >
                                         <option value="">Choose...</option>
                                         {categories.map((c) => {
@@ -110,9 +124,12 @@ export default function Home() {
                                             );
                                         })}
                                     </select>
-                                    <div className="form-text">Categories with 0 words are disabled.</div>
+                                    <div id={`${catId}-help`} className="form-text">
+                                        Categories with 0 words are disabled.
+                                    </div>
                                 </div>
 
+                                {/* Start */}
                                 <div className="col-12">
                                     <button className="btn btn-success" type="submit" disabled={!canPlay}>
                                         Start Game

@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useId } from "react";
+
+const AZ = /^[A-Za-z]+$/;
 
 export default function CategoriesPanel({
                                             categories,
@@ -12,13 +14,22 @@ export default function CategoriesPanel({
     const [isAdding, setIsAdding] = useState(false);
     const [deletingCategory, setDeletingCategory] = useState(null);
 
+    const inputId = useId();
+    const helpId = `${inputId}-help`;
+
     async function submitAdd(e) {
         e.preventDefault();
-        const name = newCategory.trim().toLowerCase();
-        if (!name) return;
+
+        const raw = (newCategory || "").trim().toLowerCase();
+        // ולידציה קלה בצד לקוח (תואם דרישות התרגיל)
+        if (raw.length < 2 || raw.length > 20 || !AZ.test(raw)) {
+            // אם יש לך toastBus אפשר להציג טוסט כאן; אחרת פשוט לא לשגר.
+            return;
+        }
+
         try {
             setIsAdding(true);
-            const res = await onAddCategory(name);
+            const res = await onAddCategory(raw);
             if (res?.ok) setNewCategory("");
         } finally {
             setIsAdding(false);
@@ -38,26 +49,46 @@ export default function CategoriesPanel({
         <div className="card border-0 shadow-sm rounded-4 h-100">
             <div className="card-header bg-transparent border-bottom">
                 <h5 className="m-0 d-flex align-items-center gap-2">
-                    <span>📁</span> <span>Categories</span>
+                    <span role="img" aria-label="categories">📁</span> <span>Categories</span>
                 </h5>
             </div>
 
             <div className="card-body">
-                <form className="row g-2 align-items-stretch" onSubmit={submitAdd}>
+                <form
+                    className="row g-2 align-items-stretch"
+                    onSubmit={submitAdd}
+                    autoComplete="off"
+                    aria-label="Add new category"
+                >
                     <div className="col-8">
                         <div className="input-group">
-                            <span className="input-group-text">A–Z</span>
+                            <label className="input-group-text" htmlFor={inputId}>
+                                A–Z
+                            </label>
                             <input
+                                id={inputId}
+                                name="category"
                                 className="form-control"
                                 placeholder="Add Category (2–20)"
                                 value={newCategory}
                                 onChange={(e) => setNewCategory(e.target.value)}
                                 maxLength={20}
+                                aria-describedby={helpId}
+                                inputMode="text"
                             />
                         </div>
+                        <div id={helpId} className="form-text">
+                            Letters A–Z only, length 2–20. Case-insensitive.
+                        </div>
                     </div>
+
                     <div className="col-4 d-grid align-self-start">
-                        <button className="btn btn-success" type="submit" disabled={isAdding}>
+                        <button
+                            className="btn btn-success"
+                            type="submit"
+                            disabled={isAdding}
+                            aria-disabled={isAdding}
+                        >
                             {isAdding ? "Adding…" : "Add"}
                         </button>
                     </div>
@@ -66,11 +97,11 @@ export default function CategoriesPanel({
                 <hr className="my-4" />
 
                 {categories.length === 0 ? (
-                    <div className="alert alert-light border mb-0">
+                    <div className="alert alert-light border mb-0" role="status" aria-live="polite">
                         No categories yet. Add one above.
                     </div>
                 ) : (
-                    <ul className="list-group">
+                    <ul className="list-group" aria-label="Categories list">
                         {categories.map((c) => (
                             <li
                                 key={c}
@@ -79,11 +110,11 @@ export default function CategoriesPanel({
                                 <div className="d-flex align-items-center gap-2">
                                     <span className="text-capitalize">{c}</span>
                                     <span className="badge rounded-pill text-bg-secondary">
-                                        {countFor(c)}
-                                    </span>
+                    {countFor(c)}
+                  </span>
                                 </div>
 
-                                <div className="btn-group">
+                                <div className="btn-group" role="group" aria-label={`Actions for ${c}`}>
                                     <button
                                         type="button"
                                         className={`btn btn-sm ${
@@ -91,6 +122,7 @@ export default function CategoriesPanel({
                                         }`}
                                         onClick={() => onSelect(c)}
                                         title="Manage words in this category"
+                                        aria-pressed={selected === c}
                                     >
                                         {selected === c ? "Selected" : "Manage"}
                                     </button>
@@ -99,7 +131,9 @@ export default function CategoriesPanel({
                                         className="btn btn-sm btn-outline-danger"
                                         onClick={() => handleDelete(c)}
                                         disabled={deletingCategory === c}
+                                        aria-disabled={deletingCategory === c}
                                         title="Delete category and its words"
+                                        aria-label={`Delete category ${c}`}
                                     >
                                         {deletingCategory === c ? "Deleting…" : "Delete"}
                                     </button>

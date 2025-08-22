@@ -1,48 +1,96 @@
 package hac.backendex3.services;
 
 import hac.backendex3.repositories.ScoreEntry;
-import hac.backendex3.repositories.ScoreRepository;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
 import org.springframework.stereotype.Service;
 
+import java.io.*;
 import java.time.Instant;
-import java.util.Comparator;
-import java.util.List;
-import java.util.stream.Collectors;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Business logic for leaderboard operations.
- */
 @Service
 public class ScoreService {
 
-    private final ScoreRepository repo;
+    // שומר רק שיא אחד לכל ניק (normalized = lowercase+trim)
+    private final Map<String, ScoreEntry> bestByNickname = new ConcurrentHashMap<>();
 
-    public ScoreService(ScoreRepository repo) {
-        this.repo = repo;
+    // קובץ התמדה (יחסי לתיקיית הרצה של ה־jar)
+    private static final String STORE_FILE = "scores.ser";
+
+    public ScoreService() {
+        loadFromDisk();
     }
 
-    public void submit(@Valid @NotEmpty String nickname, @Min(0) int score) {
-        ScoreEntry e = new ScoreEntry(nickname, score);
-        e.setSubmittedAt(Instant.now().toEpochMilli());
-        repo.add(e);
+    public static String normalize(String s) {
+        return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
     }
 
-    /** Returns scores sorted desc by score, then asc by time (earlier wins tie). */
+    /** שליחת ניקוד: יעדכן רק אם השיא החדש טוב יותר; שלילי מותר */
+    public synchronized ScoreEntry submit(String nicknameRaw, int score) {
+        final String nick = normalize(nicknameRaw);
+        if (nick.isEmpty()) throw new IllegalArgumentException("Nickname required");
+        // *** חשוב: לא חוסמים ניקוד שלילי ***
+
+        ScoreEntry existing = bestByNickname.get(nick);
+        if (existing == null || score > existing.getScore()) {
+            ScoreEntry updated = new ScoreEntry(nick, score, Instant.now());
+            bestByNickname.put(nick, updated);
+            saveToDisk();
+            return updated; // שיא חדש/עודכן
+        } else {
+            // לא שופר => מחזירים את הקיים, ללא כתיבה לדיסק
+            return existing;
+        }
+    }
+
+    /** Top N לפי ניקוד יורד, ואם יש שוויון – לפי תאריך (ישן קודם/חדש אחריו) */
     public List<ScoreEntry> top(int limit) {
-        return repo.getAll().stream()
-                .sorted(Comparator
-                        .comparingInt(ScoreEntry::getScore).reversed()
-                        .thenComparingLong(ScoreEntry::getSubmittedAt))
-                .limit(Math.max(1, limit))
-                .collect(Collectors.toList());
+        return bestByNickname.values().stream()
+                .sorted(Comparator.comparingInt(ScoreEntry::getScore).reversed()
+                        .thenComparing(ScoreEntry::getSubmittedAt))
+                .limit(Math.max(0, limit))
+                .toList();
     }
 
+    /** כל השיאים (אם צריך) */
     public List<ScoreEntry> all() {
-        return repo.getAll();
+        return bestByNickname.values().stream()
+                .sorted(Comparator.comparingInt(ScoreEntry::getScore).reversed()
+                        .thenComparing(ScoreEntry::getSubmittedAt))
+                .toList();
     }
 
-    public void clearAll() { repo.clearAll(); } // אופציונלי
+    /** איפוס הכול */
+    public synchronized void clearAll() {
+        bestByNickname.clear();
+        saveToDisk();
+    }
+
+    // ================== Persistence ==================
+
+    @SuppressWarnings("unchecked")
+    private void loadFromDisk() {
+        File f = new File(STORE_FILE);
+        if (!f.exists()) return;
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(f))) {
+            Object obj = ois.readObject();
+            if (obj instanceof Map<?, ?> map) {
+                bestByNickname.clear();
+                map.forEach((k, v) -> {
+                    if (k instanceof String && v instanceof ScoreEntry se) {
+                        bestByNickname.put((String) k, se);
+                    }
+                });
+            }
+        } catch (Exception ignored) {
+            // אם יש קובץ פגום, פשוט מתחילים נקי
+        }
+    }
+
+    private void saveToDisk() {
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(STORE_FILE))) {
+            oos.writeObject(bestByNickname);
+        } catch (IOException ignored) {
+        }
+    }
 }

@@ -15,7 +15,6 @@ async function request(path, opts = {}) {
             throw new Error(text || `HTTP ${res.status}`);
         }
 
-        // אין תוכן
         if (res.status === 204) return null;
 
         const ct = (res.headers.get("content-type") || "").toLowerCase();
@@ -45,9 +44,8 @@ export const api = {
         }),
 
     // --- מילים ---
-    // ה־backend מחזיר 200 עם [] כשאין מילים — אין צורך ב־fetch ידני/404
     getWordsByCategory: (category) =>
-        request(`/words?category=${encodeURIComponent(category)}`) // [] אם אין
+        request(`/words?category=${encodeURIComponent(category)}`)
             .then((arr) => (Array.isArray(arr) ? arr : [])),
 
     getRandomWord: (category) =>
@@ -66,12 +64,13 @@ export const api = {
         ),
     getWordCounts: () => request("/words/counts"),
 
-    // --- ציונים ---
-    submitScore: (nickname, score) =>
-        request("/scores", {
+    submitScore: (nickname, score) => {
+        const raw = Number(score) || 0; // שולחים כמו שהוא
+        return request("/scores", {
             method: "POST",
-            body: JSON.stringify({ nickname, score }),
-        }),
+            body: JSON.stringify({ nickname, score: raw }),
+        });
+    },
 
     getTopScores: (limit = 10) => request(`/scores?limit=${limit}`),
 

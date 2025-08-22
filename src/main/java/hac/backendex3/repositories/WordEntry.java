@@ -1,21 +1,33 @@
 package hac.backendex3.repositories;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
 
-public class WordEntry {
+public class WordEntry implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String id;
 
     @NotBlank
+    @Size(min = 2, max = 20)
+    @Pattern(regexp = "^[A-Za-z]+$", message = "Category must contain only letters A–Z")
     private String category;
 
     @NotBlank
+    @Size(min = 2, max = 20)
+    @Pattern(regexp = "^[A-Za-z]+$", message = "Word must contain only letters A–Z")
     private String word;
 
+    @NotBlank
     private String hint;
 
-    public WordEntry() {}
+    public WordEntry() {
+        this.id = UUID.randomUUID().toString();
+    }
 
     public WordEntry(String category, String word, String hint) {
         this.id = UUID.randomUUID().toString();
@@ -24,7 +36,6 @@ public class WordEntry {
         this.hint = hint;
     }
 
-    // getters/setters
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 
@@ -43,5 +54,6 @@ public class WordEntry {
         WordEntry that = (WordEntry) o;
         return Objects.equals(id, that.id);
     }
+
     @Override public int hashCode() { return Objects.hash(id); }
 }

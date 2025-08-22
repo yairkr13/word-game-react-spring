@@ -38,8 +38,13 @@ export default function Game() {
         correctLetters, wrongLetters, score,
     } = useGameEngine({ nickname, category, onLeave: goHome });
 
+    // אם המשחק הסתיים והניקוד שלילי – מציגים lost במקום won
+    const finalStatus =
+        status !== "playing" && Number(score) < 0 ? "lost" : status;
+
     return (
         <div className="row g-3">
+            {/* מציגים את score הגולמי (כולל שלילי) */}
             <GameHeader
                 nickname={nickname}
                 category={category}
@@ -53,7 +58,7 @@ export default function Game() {
                     revealed={revealed}
                     hint={hint}
                     hintUsed={hintUsed}
-                    status={status}
+                    status={status}            // הסטטוס המקורי נשאר לקלט/השבתות
                     inputRef={inputRef}
                     onGuess={handleGuess}
                     onLetter={handleLetterGuess}
@@ -65,7 +70,11 @@ export default function Game() {
                 />
 
                 {status !== "playing" && (
-                    <GameResult status={status} secretWord={secretWord} score={score} />
+                    <GameResult
+                        status={finalStatus}      // לתצוגה – לוקחים את הסטטוס המתוקן
+                        secretWord={secretWord}
+                        score={score}
+                    />
                 )}
             </div>
         </div>

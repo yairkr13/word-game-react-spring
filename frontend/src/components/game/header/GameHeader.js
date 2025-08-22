@@ -1,6 +1,7 @@
 import React from "react";
 
-export default function GameHeader({ nickname, category, seconds, attempts }) {
+// GameHeader.js
+export default function GameHeader({ nickname, category, seconds, attempts, score }) {
     return (
         <div className="col-12 d-flex align-items-center justify-content-between">
             <div>
@@ -8,8 +9,9 @@ export default function GameHeader({ nickname, category, seconds, attempts }) {
                 <span className="badge text-bg-info">Category: {category}</span>
             </div>
             <div className="text-end">
-                <span className="badge text-bg-dark me-2">Time: {seconds}s</span>
-                <span className="badge text-bg-dark">Attempts: {attempts}</span>
+                <span className="badge text-bg-dark me-2">Time: {seconds ?? 0}s</span>
+                <span className="badge text-bg-dark me-2">Attempts: {attempts ?? 0}</span>
+                <span className="badge text-bg-success">Score: {score ?? 0}</span>
             </div>
         </div>
     );

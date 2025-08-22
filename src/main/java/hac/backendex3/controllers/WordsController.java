@@ -3,6 +3,7 @@ package hac.backendex3.controllers;
 import hac.backendex3.repositories.WordEntry;
 import hac.backendex3.services.CategoryService;
 import hac.backendex3.services.WordService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +24,9 @@ public class WordsController {
         this.categoryService = categoryService;
     }
 
+    // ============ Words only ============
+
+    /** Random word by category; 404 if none */
     @GetMapping("/words/random")
     public ResponseEntity<?> random(@RequestParam String category) {
         WordEntry w = wordService.getRandomWordByCategory(category);
@@ -37,40 +41,39 @@ public class WordsController {
         ));
     }
 
-    // ⬇️ שינוי כאן: במקום 404 נחזיר [] עם 200
+    /** List words (word,hint) by category; returns [] when empty */
     @GetMapping("/words")
-    public ResponseEntity<?> listByCategory(@RequestParam String category) {
+    public ResponseEntity<List<Map<String, String>>> listByCategory(@RequestParam String category) {
         List<WordEntry> all = wordService.getAllWords();
         List<Map<String, String>> items = all.stream()
                 .filter(e -> category.equalsIgnoreCase(e.getCategory()))
                 .map(e -> Map.of("word", e.getWord(), "hint", e.getHint()))
                 .collect(Collectors.toList());
-
-        // אם אין מילים – מחזירים מערך ריק (200), כדי שהפרונט לא יקבל 404
         return ResponseEntity.ok(items);
     }
 
+    /** Map: category -> count */
     @GetMapping("/words/counts")
-    public ResponseEntity<?> getCounts() {
+    public ResponseEntity<Map<String, Long>> getCounts() {
         List<WordEntry> all = wordService.getAllWords();
-
-        // קיבוץ לפי קטגוריה וספירה
         Map<String, Long> counts = all.stream()
-                .collect(Collectors.groupingBy(
-                        WordEntry::getCategory,
-                        Collectors.counting()
-                ));
-
+                .collect(Collectors.groupingBy(WordEntry::getCategory, Collectors.counting()));
         return ResponseEntity.ok(counts);
     }
 
+    /** Add word; returns 201 or 409 */
     @PostMapping("/words")
-    public ResponseEntity<?> addWord(@RequestBody WordEntry entry) {
+    public ResponseEntity<?> addWord(@Valid @RequestBody WordEntry entry) {
         try {
             if (entry.getCategory() != null && !entry.getCategory().isBlank()) {
+                // ensure category exists
                 categoryService.add(entry.getCategory());
             }
-            wordService.addWord(entry);
+            boolean ok = wordService.addWord(entry);
+            if (!ok) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(Map.of("error", "DUPLICATE_OR_INVALID"));
+            }
             return ResponseEntity.status(HttpStatus.CREATED).build();
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -78,6 +81,7 @@ public class WordsController {
         }
     }
 
+    /** Delete word by category+word; 204 or 404 */
     @DeleteMapping("/words/{category}/{word}")
     public ResponseEntity<?> deleteByCategoryAndWord(@PathVariable String category,
                                                      @PathVariable String word) {
