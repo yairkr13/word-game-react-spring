@@ -4,12 +4,11 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../services/api";
 import { toastBus } from "../components/layout/ToastCenter";
 
-const NICK_RX = /^[A-Za-z][A-Za-z0-9 _-]{1,19}$/; // 2–20 תווים, מתחיל באות
+const NICK_RX = /^[A-Za-z][A-Za-z0-9 _-]{1,19}$/; // 2–20 chars, starts with a letter
 
 export default function Home() {
     const navigate = useNavigate();
 
-    // ids יציבים לשדות כדי לקשר label↔input
     const nickId = useId();
     const catId = useId();
 
@@ -17,29 +16,34 @@ export default function Home() {
     const [categories, setCategories] = useState([]);   // ["animals", ...]
     const [counts, setCounts] = useState({});           // { animals: 3, ... }
     const [selected, setSelected] = useState("");
+    const [serverAvailable, setServerAvailable] = useState(true); // track server status
+    const [loading, setLoading] = useState(false);                 // for Retry / initial load
 
-    // כש-Home נטען – ניקוי nickname מה-session
+    // Clear nickname when Home is loaded
     useEffect(() => {
         sessionStorage.removeItem("nickname");
         window.dispatchEvent(new Event("nickname-changed"));
     }, []);
 
-    // טוען קטגוריות + מפה של ספירות בקריאה אחת
+    // Load categories + counts
     const loadAll = useCallback(async () => {
+        setLoading(true);
         try {
             const cats = await api.getCategories();
             const arr = Array.isArray(cats) ? cats : [];
             setCategories(arr);
 
-            // מפה כמו { animals: 3, names: 0, ... }
             const map = (await api.getWordCounts()) || {};
-            // ודא שיש מפתחות גם לקטגוריות שעדיין אין להן רשומה במפה
             const fullMap = Object.fromEntries(arr.map((c) => [c, Number(map[c] || 0)]));
             setCounts(fullMap);
 
             if (selected && !arr.includes(selected)) setSelected("");
+            setServerAvailable(true);
         } catch {
-            /* request() כבר מציג toast */
+            setServerAvailable(false);
+            // no toast here – inline alert handles the message
+        } finally {
+            setLoading(false);
         }
     }, [selected]);
 
@@ -47,6 +51,10 @@ export default function Home() {
 
     function startGame(e) {
         e?.preventDefault?.();
+        if (!serverAvailable) {
+            toastBus.show("Cannot start the game because the server is unavailable.", "danger");
+            return;
+        }
 
         const name = (nickname || "").trim();
         if (!NICK_RX.test(name)) {
@@ -67,7 +75,11 @@ export default function Home() {
         navigate(`/game?category=${encodeURIComponent(selected)}`);
     }
 
-    const canPlay = Boolean(nickname.trim()) && Boolean(selected) && (counts[selected] || 0) > 0;
+    const canPlay =
+        serverAvailable &&
+        Boolean(nickname.trim()) &&
+        Boolean(selected) &&
+        (counts[selected] || 0) > 0;
 
     return (
         <div className="container py-4">
@@ -82,6 +94,23 @@ export default function Home() {
                             <div className="text-muted mb-4">
                                 Guess the word (mix of <em>Hangman</em> &amp; <em>Wordle</em>). Choose a category and start!
                             </div>
+
+                            {!serverAvailable && (
+                                <div className="alert alert-danger d-flex align-items-center" role="alert">
+                  <span className="me-3">
+                    ⚠️ The server is currently unavailable. You cannot start the game until it’s back online.
+                  </span>
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-danger btn-sm ms-auto"
+                                        onClick={loadAll}
+                                        disabled={loading}
+                                        title="Retry"
+                                    >
+                                        {loading ? "Checking..." : "Retry"}
+                                    </button>
+                                </div>
+                            )}
 
                             <form className="row gy-3" onSubmit={startGame} autoComplete="off">
                                 {/* Nickname */}
@@ -113,6 +142,7 @@ export default function Home() {
                                         value={selected}
                                         onChange={(e) => setSelected(e.target.value)}
                                         aria-describedby={`${catId}-help`}
+                                        disabled={!serverAvailable || loading}
                                     >
                                         <option value="">Choose...</option>
                                         {categories.map((c) => {
@@ -131,8 +161,8 @@ export default function Home() {
 
                                 {/* Start */}
                                 <div className="col-12">
-                                    <button className="btn btn-success" type="submit" disabled={!canPlay}>
-                                        Start Game
+                                    <button className="btn btn-success" type="submit" disabled={!canPlay || loading}>
+                                        {loading ? "Checking…" : "Start Game"}
                                     </button>
                                 </div>
                             </form>

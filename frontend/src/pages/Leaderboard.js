@@ -36,7 +36,7 @@ export default function Leaderboard() {
                 )
             );
         } catch {
-            setError("Error loading leaderboard.");
+            setError("Cannot display the leaderboard because the server is unavailable. Please try again later.⚠️");
         } finally {
             setLoading(false);
         }
