@@ -14,7 +14,13 @@ target/
 .sts4-cache
 
 ### IntelliJ IDEA ###
-.idea
+# נאפשר לדחוף את .idea, אבל נתעלם מהקבצים האישיים בתוכה
+# כל קונפיגורציות הרצה ישמרו תחת .idea/runConfigurations/ וייכנסו לגיט
+.idea/**/workspace.xml
+.idea/**/shelf/
+.idea/**/httpRequests/
+.idea/**/dataSources/
+.idea/**/dataSources.local.xml
 *.iws
 *.iml
 *.ipr
