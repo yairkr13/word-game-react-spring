@@ -2,8 +2,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
+/**
+ * גלובל באס לטוסטים. ניתן להאזין אליו ולהציג טוסטים מכל מקום באפליקציה.
+ * show(msg, variant, ms) נשאר הפונקציה הבסיסית.
+ * נוספו שורטקאטס: success/error/warning/info.
+ */
 export const toastBus = {
     listeners: [],
+
     /**
      * Show a toast.
      * @param {string} msg
@@ -13,10 +19,17 @@ export const toastBus = {
     show(msg, variant = "danger", ms = 3500) {
         this.listeners.forEach((fn) => fn({ msg, variant, ms }));
     },
+
     /** Optional: manual clear from anywhere */
     clearAll() {
         this.listeners.forEach((fn) => fn({ __clear: true }));
     },
+
+    // ✅ Shortcuts קריאים
+    success(msg, ms = 3500) { this.show(msg, "success", ms); },
+    error(msg, ms = 3500)   { this.show(msg, "danger",  ms); },
+    warning(msg, ms = 3500) { this.show(msg, "warning", ms); },
+    info(msg, ms = 3500)    { this.show(msg, "info",    ms); },
 };
 
 export default function ToastCenter() {
@@ -68,9 +81,7 @@ export default function ToastCenter() {
 
             setToasts((prev) => {
                 // Try merge with an existing identical toast
-                const matchIdx = prev.findIndex(
-                    (t) => t.msg === msg && t.variant === variant
-                );
+                const matchIdx = prev.findIndex((t) => t.msg === msg && t.variant === variant);
 
                 if (matchIdx !== -1 && now - last.ts < DEDUP_MS) {
                     const target = prev[matchIdx];

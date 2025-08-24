@@ -65,8 +65,13 @@ public class WordsController {
     @PostMapping("/words")
     public ResponseEntity<?> addWord(@Valid @RequestBody WordEntry entry) {
         try {
+            // ✅ חדש: אם אין hint -> 400
+            if (entry.getHint() == null || entry.getHint().isBlank()) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("error", "HINT_REQUIRED"));
+            }
+
             if (entry.getCategory() != null && !entry.getCategory().isBlank()) {
-                // ensure category exists
                 categoryService.add(entry.getCategory());
             }
             boolean ok = wordService.addWord(entry);

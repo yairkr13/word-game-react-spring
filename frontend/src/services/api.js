@@ -15,7 +15,7 @@ function toFriendly(err, res) {
     const msg = String(err?.message || "");
     const status = res?.status;
 
-    // Network / proxy / server down
+    // רשת/פרוקסי/שרת למטה
     if (
         msg.includes("Failed to fetch") ||
         msg.includes("ECONNREFUSED") ||
@@ -25,18 +25,18 @@ function toFriendly(err, res) {
         return "The server is unavailable right now. Please make sure it’s running and try again.";
     }
 
-    // HTTP statuses
+// בתוך toFriendly(...)
     if (typeof status === "number") {
-        if (status === 400) return "Your request seems invalid. Please check your input.";
+        if (status === 400) {
+            if (err.message === "HINT_REQUIRED") return "Hint is required.";
+            return "Your request seems invalid. Please check your input.";
+        }
         if (status === 404) return "No data was found for your request.";
         if (status === 409) return "This item already exists.";
         if (status >= 500) return "A server error occurred. Please try again later.";
     }
-
-    // Default fallback
     return "Something went wrong. Please try again.";
 }
-
 /* ------------------------------ core ------------------------------- */
 
 /**
