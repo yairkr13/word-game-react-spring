@@ -15,8 +15,8 @@ public class WordService {
 
     private static final Logger log = LoggerFactory.getLogger(WordService.class);
 
-    // קובץ בינארי לפי דרישת התרגיל
-    private static final String STORE_FILE = "words.ser";
+    // קובץ התמדה: בתוך הפרויקט, תחת data/
+    private static final String STORE_FILE = "src/main/java/hac/backendex3/tools/words.ser";
 
     // “מאגר” בזיכרון כדי לרוץ מיד. אפשר להחליף אח״כ ל-DB.
     private final Map<String, WordEntry> store = new ConcurrentHashMap<>();
@@ -146,16 +146,26 @@ public class WordService {
     }
 
     private synchronized void saveToDisk() {
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(STORE_FILE))) {
-            // שומר בפורמט: category -> List<WordEntry>
-            Map<String, List<WordEntry>> grouped = store.values().stream()
-                    .collect(Collectors.groupingBy(
-                            e -> Optional.ofNullable(e.getCategory()).orElse(""),
-                            LinkedHashMap::new,
-                            Collectors.toList()
-                    ));
-            oos.writeObject(grouped);
-            log.debug("saved {} words into '{}'", store.size(), STORE_FILE);
+        try {
+            File f = new File(STORE_FILE);
+            File parent = f.getParentFile();
+            if (parent != null && !parent.exists()) {
+                if (!parent.mkdirs() && !parent.exists()) {
+                    throw new IOException("Could not create directory: " + parent.getAbsolutePath());
+                }
+            }
+
+            try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(f))) {
+                // שומר בפורמט: category -> List<WordEntry>
+                Map<String, List<WordEntry>> grouped = store.values().stream()
+                        .collect(Collectors.groupingBy(
+                                e -> Optional.ofNullable(e.getCategory()).orElse(""),
+                                LinkedHashMap::new,
+                                Collectors.toList()
+                        ));
+                oos.writeObject(grouped);
+                log.debug("saved {} words into '{}'", store.size(), STORE_FILE);
+            }
         } catch (IOException e) {
             log.warn("failed to save words to '{}': {}", STORE_FILE, e.toString());
             log.debug("saveToDisk stacktrace", e);

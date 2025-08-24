@@ -14,8 +14,8 @@ public class ScoreService {
     // שומר רק שיא אחד לכל ניק (normalized = lowercase+trim)
     private final Map<String, ScoreEntry> bestByNickname = new ConcurrentHashMap<>();
 
-    // קובץ התמדה (יחסי לתיקיית הרצה של ה־jar)
-    private static final String STORE_FILE = "scores.ser";
+    // קובץ התמדה בתוך פרויקט הבקאנד
+    private static final String FILE = "src/main/java/hac/backendex3/data/scores.ser";
 
     public ScoreService() {
         loadFromDisk();
@@ -29,7 +29,6 @@ public class ScoreService {
     public synchronized ScoreEntry submit(String nicknameRaw, int score) {
         final String nick = normalize(nicknameRaw);
         if (nick.isEmpty()) throw new IllegalArgumentException("Nickname required");
-        // *** חשוב: לא חוסמים ניקוד שלילי ***
 
         ScoreEntry existing = bestByNickname.get(nick);
         if (existing == null || score > existing.getScore()) {
@@ -45,14 +44,15 @@ public class ScoreService {
 
     /** Top N לפי ניקוד יורד, ואם יש שוויון – לפי תאריך (ישן קודם/חדש אחריו) */
     public List<ScoreEntry> top(int limit) {
+        int lim = Math.max(0, limit);
         return bestByNickname.values().stream()
                 .sorted(Comparator.comparingInt(ScoreEntry::getScore).reversed()
                         .thenComparing(ScoreEntry::getSubmittedAt))
-                .limit(Math.max(0, limit))
+                .limit(lim)
                 .toList();
     }
 
-    /** כל השיאים (אם צריך) */
+    /** כל השיאים */
     public List<ScoreEntry> all() {
         return bestByNickname.values().stream()
                 .sorted(Comparator.comparingInt(ScoreEntry::getScore).reversed()
@@ -70,7 +70,7 @@ public class ScoreService {
 
     @SuppressWarnings("unchecked")
     private void loadFromDisk() {
-        File f = new File(STORE_FILE);
+        File f = new File(FILE);
         if (!f.exists()) return;
         try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(f))) {
             Object obj = ois.readObject();
@@ -88,8 +88,17 @@ public class ScoreService {
     }
 
     private void saveToDisk() {
-        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(STORE_FILE))) {
-            oos.writeObject(bestByNickname);
+        try {
+            File f = new File(FILE);
+            File parent = f.getParentFile();
+            if (parent != null && !parent.exists()) {
+                if (!parent.mkdirs() && !parent.exists()) {
+                    throw new IOException("Could not create directory: " + parent.getAbsolutePath());
+                }
+            }
+            try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(f))) {
+                oos.writeObject(bestByNickname);
+            }
         } catch (IOException ignored) {
         }
     }

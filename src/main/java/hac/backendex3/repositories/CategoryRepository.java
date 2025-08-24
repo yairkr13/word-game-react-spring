@@ -3,16 +3,21 @@ package hac.backendex3.repositories;
 import org.springframework.stereotype.Repository;
 
 import java.io.*;
-import java.util.*;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 
-/** Persistence of categories using Java Object Streams (categories.ser). */
+/** Persistence of categories using Java Object Streams (src/main/java/hac/backendex3/data/categories.ser). */
 @Repository
 public class CategoryRepository {
 
-    private static final String FILE = "categories.ser";
+    private static final String FILE = "src/main/java/hac/backendex3/data/categories.ser";
+
     private final Set<String> categories = new HashSet<>();
 
-    public CategoryRepository() { load(); }
+    public CategoryRepository() {
+        load();
+    }
 
     @SuppressWarnings("unchecked")
     private synchronized void load() {
@@ -22,7 +27,11 @@ public class CategoryRepository {
             Object o = in.readObject();
             if (o instanceof Set<?> s) {
                 categories.clear();
-                for (Object x : s) if (x instanceof String) categories.add((String) x);
+                for (Object x : s) {
+                    if (x instanceof String name) {
+                        categories.add(normalize(name));
+                    }
+                }
             }
         } catch (IOException | ClassNotFoundException e) {
             throw new RuntimeException("Failed to load categories: " + e.getMessage(), e);
@@ -30,8 +39,17 @@ public class CategoryRepository {
     }
 
     private synchronized void save() {
-        try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(FILE))) {
-            out.writeObject(new HashSet<>(categories));
+        try {
+            File f = new File(FILE);
+            File parent = f.getParentFile();
+            if (parent != null && !parent.exists()) {
+                if (!parent.mkdirs() && !parent.exists()) {
+                    throw new IOException("Could not create directory: " + parent.getAbsolutePath());
+                }
+            }
+            try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(f))) {
+                out.writeObject(new HashSet<>(categories));
+            }
         } catch (IOException e) {
             throw new RuntimeException("Failed to save categories: " + e.getMessage(), e);
         }
@@ -42,13 +60,15 @@ public class CategoryRepository {
     }
 
     public synchronized boolean add(String name) {
-        boolean changed = categories.add(normalize(name));
+        String n = normalize(name);
+        boolean changed = !n.isEmpty() && categories.add(n);
         if (changed) save();
         return changed;
     }
 
     public synchronized boolean remove(String name) {
-        boolean changed = categories.remove(normalize(name));
+        String n = normalize(name);
+        boolean changed = categories.remove(n);
         if (changed) save();
         return changed;
     }
@@ -58,5 +78,7 @@ public class CategoryRepository {
         save();
     }
 
-    private static String normalize(String s) { return (s == null ? "" : s.trim().toLowerCase()); }
+    private static String normalize(String s) {
+        return Objects.toString(s, "").trim().toLowerCase();
+    }
 }
