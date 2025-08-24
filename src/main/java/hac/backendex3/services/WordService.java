@@ -15,23 +15,23 @@ public class WordService {
 
     private static final Logger log = LoggerFactory.getLogger(WordService.class);
 
-    // קובץ התמדה: בתוך הפרויקט, תחת data/
+    // קובץ ההתמדה היחיד: גם מקור ברירת-מחדל (נוצר ע"י WordInit) וגם יעד לשמירה של שינויים
     private static final String STORE_FILE = "src/main/java/hac/backendex3/tools/words.ser";
 
-    // “מאגר” בזיכרון כדי לרוץ מיד. אפשר להחליף אח״כ ל-DB.
+    // מאגר בזיכרון
     private final Map<String, WordEntry> store = new ConcurrentHashMap<>();
     private final Random rnd = new Random();
 
     public WordService() {
-        loadFromDisk(); // טוען אם קיים words.ser
+        loadFromDisk(); // אם אין קובץ – מתחילים ריק
     }
+
+    // ===== Public API =====
 
     public List<WordEntry> getAllWords() {
         return new ArrayList<>(store.values());
     }
 
-    // אם ה־IDE מתעקש שזה "לא בשימוש" אצלך, אפשר להפעיל את השורה הבאה:
-    // @SuppressWarnings("unused")
     public List<String> getCategories() {
         return store.values().stream()
                 .map(WordEntry::getCategory)
@@ -51,7 +51,7 @@ public class WordService {
     }
 
     public synchronized boolean addWord(WordEntry entry) {
-        // מניעת כפילויות לפי (category+word), לא רק לפי id
+        // מניעת כפילויות לפי (category + word)
         boolean exists = store.values().stream().anyMatch(e ->
                 e.getCategory() != null && e.getCategory().equalsIgnoreCase(entry.getCategory()) &&
                         e.getWord() != null && e.getWord().equalsIgnoreCase(entry.getWord())
@@ -62,30 +62,26 @@ public class WordService {
             entry.setId(UUID.randomUUID().toString());
         }
         store.put(entry.getId(), entry);
-        saveToDisk(); // ← נשמר לדיסק
+        saveToDisk(); // ייצור קובץ אם לא קיים
         return true;
     }
 
     public synchronized boolean removeWordById(String id) {
         boolean removed = store.remove(id) != null;
-        if (removed) saveToDisk(); // ← נשמר לדיסק
+        if (removed) saveToDisk();
         return removed;
     }
 
-    // אם ה־IDE מתעקש שזה "לא בשימוש", אפשר להפעיל:
-    // @SuppressWarnings("unused")
     public synchronized WordEntry updateWordById(String id, WordEntry entry) {
         WordEntry current = store.get(id);
         if (current == null) return null;
         current.setCategory(entry.getCategory());
         current.setWord(entry.getWord());
         current.setHint(entry.getHint());
-        saveToDisk(); // ← נשמר לדיסק
+        saveToDisk();
         return current;
     }
 
-    // אם ה־IDE מתעקש שזה "לא בשימוש", אפשר להפעיל:
-    // @SuppressWarnings("unused")
     public WordEntry getWord(String word) {
         if (word == null) return null;
         return store.values().stream()
@@ -93,12 +89,14 @@ public class WordService {
                 .findFirst().orElse(null);
     }
 
-    // ================== התמדה בינארית ==================
+    // ===== Persistence (Object Streams) =====
 
+    @SuppressWarnings("unchecked")
     private synchronized void loadFromDisk() {
         File f = new File(STORE_FILE);
         if (!f.exists()) {
             log.info("words file '{}' not found – starting with empty store", STORE_FILE);
+            store.clear();
             return;
         }
         try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(f))) {
@@ -107,7 +105,7 @@ public class WordService {
             Map<String, WordEntry> tmp = new LinkedHashMap<>();
 
             if (obj instanceof Map<?, ?> map) {
-                // פורמט קנוני: category -> List<WordEntry>
+                // פורמט: category -> List<WordEntry>
                 map.forEach((k, v) -> {
                     if (v instanceof List<?> list) {
                         for (Object o : list) {
@@ -116,23 +114,21 @@ public class WordService {
                     }
                 });
             } else if (obj instanceof List<?> list) {
-                // תמיכה לאחור: רק List<WordEntry>
+                // תמיכה לאחור: List<WordEntry>
                 for (Object o : list) {
                     putIfWordEntry(tmp, o);
                 }
+            } else {
+                log.warn("unknown structure in words file '{}'; starting empty", STORE_FILE);
             }
 
-            if (!tmp.isEmpty()) {
-                store.clear();
-                store.putAll(tmp);
-                log.info("loaded {} words from '{}'", store.size(), STORE_FILE);
-            } else {
-                log.warn("words file '{}' loaded but contained no entries", STORE_FILE);
-            }
+            store.clear();
+            store.putAll(tmp);
+            log.info("loaded {} words from '{}'", store.size(), STORE_FILE);
         } catch (Exception e) {
-            // אם הקובץ פגום – מתחילים נקי
             log.warn("failed to load words from '{}': {}", STORE_FILE, e.toString());
             log.debug("loadFromDisk stacktrace", e);
+            store.clear(); // קובץ פגום? מתחילים ריק
         }
     }
 
