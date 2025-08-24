@@ -177,22 +177,15 @@ export default function useGameEngine({ nickname, category, onLeave }) {
         toastBus.show(`Invalid length (${clean.length}). Must be exactly ${word.length}.`, "warning");
     }
 
+    // --- HINT: לא לחשוף אות; רק להציג את הטקסט של hint ב-UI ולהוריד ניקוד ---
     function handleHint() {
         if (hintUsed || !secretWord || status !== "playing") return;
+
         setHintUsed(true);
         setScore((s) => s - 15);
 
-        const word = secretWord.toUpperCase();
-        const maskArr = (revealed || buildMask(word)).split(" ");
-        const hiddenIdx = maskArr.map((ch, i) => (ch === "_" ? i : -1)).filter((i) => i >= 0);
-
-        if (hiddenIdx.length) {
-            const i = hiddenIdx[Math.floor(Math.random() * hiddenIdx.length)];
-            maskArr[i] = word[i];
-            const joined = maskArr.join(" ");
-            setRevealed(joined);
-            if (isSolved(joined, word)) setStatus("won");
-        }
+        // בכוונה לא נוגעים ב-'revealed' כדי שלא תיחשף אות.
+        // GuessPanel מציג את הטקסט של הרמז כשהדגל hintUsed=true.
     }
 
     function handleLeave() {

@@ -1,4 +1,5 @@
 import React, { useState, useId } from "react";
+import { toastBus } from "../../components/layout/ToastCenter";
 
 const AZ = /^[A-Za-z]+$/;
 
@@ -21,12 +22,18 @@ export default function CategoriesPanel({
         e.preventDefault();
 
         const raw = (newCategory || "").trim().toLowerCase();
-        // ולידציה קלה בצד לקוח (תואם דרישות התרגיל)
-        if (raw.length < 2 || raw.length > 20 || !AZ.test(raw)) {
-            // אם יש לך toastBus אפשר להציג טוסט כאן; אחרת פשוט לא לשגר.
-            return;
-        }
-
+        if (raw.length === 0) {
+                        toastBus.show("Category name is required.", "warning");
+                        return;
+                    }
+                if (raw.length < 3 || raw.length > 20) {
+                        toastBus.show("Category must be 3–20 letters.", "warning");
+                        return;
+                    }
+                if (!AZ.test(raw)) {
+                        toastBus.show("Category must contain English letters only (A–Z).", "warning");
+                        return;
+                    }
         try {
             setIsAdding(true);
             const res = await onAddCategory(raw);

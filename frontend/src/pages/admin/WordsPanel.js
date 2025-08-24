@@ -25,8 +25,12 @@ export default function WordsPanel({ selected, onWordsChanged }) {
             setRows([]);
             return;
         }
+
+        // Clear previous list immediately to avoid flashing old data
+        setRows([]);
+        setLoading(true);
+
         (async () => {
-            setLoading(true);
             try {
                 const list = await api.getWordsByCategory(category); // 404 => []
                 setRows(Array.isArray(list) ? list : []);
@@ -34,7 +38,7 @@ export default function WordsPanel({ selected, onWordsChanged }) {
                 setLoading(false);
             }
         })();
-    }, [category, onWordsChanged]); // onWordsChanged trigger will refresh list after add/delete
+    }, [category]); // ← removed onWordsChanged to prevent unnecessary reloads
 
     async function handleAdd(e) {
         e?.preventDefault?.();

@@ -22,7 +22,7 @@ export default function GameResult({ status, secretWord, score }) {
                         <span style={{ fontSize: 28 }}>{isWin ? "🎉" : "😿"}</span>
                         <div>
                             <div className="fw-bold mb-1">
-                                {isWin ? "You won! Nice job." : "Game over."}
+                                {isWin ? "Nice job." : "Game over."}
                             </div>
                             <div className="text-muted">
                                 Secret word:&nbsp;
