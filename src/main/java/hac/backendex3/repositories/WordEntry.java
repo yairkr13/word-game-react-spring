@@ -66,7 +66,15 @@ public class WordEntry implements Serializable {
     }
 
     public String getHint() { return hint; }
-    public void setHint(String hint) { this.hint = hint; }
+
+    /**
+     * Setter required for JSON/file deserialization (used by Jackson/ObjectInputStream).
+     */
+    @SuppressWarnings("unused")
+    public void setHint(String hint) {
+        this.hint = hint;
+    }
+
 
     @Override public boolean equals(Object o) {
         if (this == o) return true;
