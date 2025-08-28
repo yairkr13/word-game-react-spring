@@ -4,6 +4,13 @@ import CategoriesPanel from "./admin/CategoriesPanel";
 import WordsPanel from "./admin/WordsPanel";
 import { useCategories } from "../hooks/useCategories";
 
+/**
+ * Admin
+ * Top-level admin dashboard for managing game data.
+ * - Left panel: Categories (add, delete, select)
+ * - Right panel: Words within the selected category
+ * - Uses useCategories hook for state management & API calls
+ */
 export default function Admin() {
     const {
         categories,
@@ -27,7 +34,6 @@ export default function Admin() {
                     <div className="col-12 col-lg-10">
                         <div className="alert alert-danger d-flex align-items-center" role="alert">
               <span className="me-3">
-                {/* הודעה קבועה ונקייה */}
                   ⚠️ Cannot display categories and words because the server is unavailable. Please try again later.
               </span>
                             <button
@@ -65,7 +71,7 @@ export default function Admin() {
                         bumpWordsVersion();
                         window.dispatchEvent(new Event("categories-changed"));
                     }}
-                    onServerDown={markServerDown}   // ← חשוב: יהפוך מיד את המסך לבאנר
+                    onServerDown={markServerDown}
                 />
             </div>
         </div>

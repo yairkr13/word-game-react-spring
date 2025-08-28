@@ -1,11 +1,18 @@
-// frontend/src/pages/Home.js
 import React, { useEffect, useState, useCallback, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../services/api";
 import { toastBus } from "../components/layout/ToastCenter";
 
-const NICK_RX = /^[A-Za-z][A-Za-z0-9 _-]{1,19}$/; // 2–20 chars, starts with a letter
+// Nickname must be 2–20 chars; start with a letter; allow letters/digits/space/-/_
+const NICK_RX = /^[A-Za-z][A-Za-z0-9 _-]{1,19}$/;
 
+/**
+ * Home
+ * Landing page for the game:
+ * - Clears any previous nickname session
+ * - Loads categories + word counts
+ * - Validates nickname/category and navigates to the game screen
+ */
 export default function Home() {
     const navigate = useNavigate();
 
@@ -14,18 +21,21 @@ export default function Home() {
 
     const [nickname, setNickname] = useState("");
     const [categories, setCategories] = useState([]); // ["animals", ...]
-    const [counts, setCounts] = useState(null);       // { animals: 3, ... } | null (loading/not loaded)
+    const [counts, setCounts] = useState(null);       // { animals: 3, ... } | null (not loaded / loading)
     const [selected, setSelected] = useState("");
     const [serverAvailable, setServerAvailable] = useState(true);
     const [loading, setLoading] = useState(false);
 
-    // Clear nickname when Home is loaded
+    // Clear nickname when the Home page mounts
     useEffect(() => {
         sessionStorage.removeItem("nickname");
         window.dispatchEvent(new Event("nickname-changed"));
     }, []);
 
-    // Load categories + counts
+    /**
+     * Load categories and their word counts from the API.
+     * Gracefully handles server downtime and selection drift.
+     */
     const loadAll = useCallback(async () => {
         setLoading(true);
         try {
@@ -49,10 +59,15 @@ export default function Home() {
         }
     }, [selected]);
 
+    // Initial load
     useEffect(() => {
         void loadAll();
-        }, [loadAll]);
+    }, [loadAll]);
 
+    /**
+     * Validate inputs and navigate to the game page.
+     * Shows user-friendly toasts when inputs are invalid or server is down.
+     */
     function startGame(e) {
         e?.preventDefault?.();
 
@@ -80,6 +95,7 @@ export default function Home() {
         navigate(`/game?category=${encodeURIComponent(selected)}`);
     }
 
+    // Button availability helper
     const canPlay =
         serverAvailable &&
         Boolean(nickname.trim()) &&
@@ -149,7 +165,7 @@ export default function Home() {
                                         aria-describedby={`${catId}-help`}
                                         disabled={!serverAvailable || loading}
                                     >
-                                        {/* מצב טעינה / אין קטגוריות / יש קטגוריות */}
+                                        {/* Loading / empty / populated states */}
                                         {loading ? (
                                             <option value="">Loading…</option>
                                         ) : categories.length === 0 ? (

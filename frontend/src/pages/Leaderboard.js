@@ -6,9 +6,19 @@ import { api } from "../services/api";
  * @typedef {Object} ScoreRow
  * @property {string} nickname
  * @property {number} score
- * @property {string} [submittedAt] // ISO string from backend (optional)
+ * @property {string} [submittedAt] - Optional ISO timestamp from backend
  */
 
+/**
+ * Leaderboard
+ * Renders the top scores table:
+ * - Fetches scores from backend
+ * - Handles loading/error states
+ * - Sorts by score (desc), then by submittedAt (asc when available), then by nickname (asc)
+ * - Shows podium (top 3) and a table for the rest
+ *
+ * @returns {JSX.Element}
+ */
 export default function Leaderboard() {
     /** @type {[ScoreRow[], Function]} */
     const [rows, setRows] = useState([]);
@@ -18,6 +28,15 @@ export default function Leaderboard() {
     const tableCaptionId = useId();
     const headingId = useId();
 
+    /**
+     * Fetch leaderboard data and apply stable sorting.
+     * Sorting keys:
+     * 1) score (desc)
+     * 2) submittedAt (asc; missing dates are treated as epoch 0)
+     * 3) nickname (asc, case-insensitive locale compare)
+     *
+     * @returns {Promise<void>}
+     */
     async function fetchLeaderboard() {
         try {
             setError("");
@@ -30,30 +49,36 @@ export default function Leaderboard() {
                 [...arr].sort(
                     (a, b) =>
                         (b.score ?? 0) - (a.score ?? 0) ||
-                        // אם אין submittedAt – מציבים 0 כדי שלא ישבור את המיון
                         (new Date(a?.submittedAt || 0) - new Date(b?.submittedAt || 0)) ||
                         String(a.nickname || "").localeCompare(String(b.nickname || ""))
                 )
             );
         } catch {
-            setError("Cannot display the leaderboard because the server is unavailable. Please try again later.⚠️");
+            setError(
+                "Cannot display the leaderboard because the server is unavailable. Please try again later.⚠️"
+            );
         } finally {
             setLoading(false);
         }
     }
 
     useEffect(() => {
-        // מונע אזהרת "Promise returned from fetchLeaderboard is ignored"
+        // Explicitly ignore the returned Promise to avoid linter warnings
         void fetchLeaderboard();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    /**
+     * Reset the leaderboard on the server and refresh the table.
+     *
+     * @returns {Promise<void>}
+     */
     async function doReset() {
         try {
             setLoading(true);
             await api.clearScores(); // DELETE /api/scores
             setConfirmReset(false);
-            await fetchLeaderboard(); // ריענון הטבלה
+            await fetchLeaderboard(); // refresh table
         } catch {
             setError("Failed to reset leaderboard.");
             setLoading(false);
@@ -65,7 +90,11 @@ export default function Leaderboard() {
 
     if (loading) {
         return (
-            <main className="d-flex justify-content-center py-5" aria-busy="true" aria-describedby={headingId}>
+            <main
+                className="d-flex justify-content-center py-5"
+                aria-busy="true"
+                aria-describedby={headingId}
+            >
                 <div className="spinner-border text-primary" role="status" aria-label="Loading">
                     <span className="visually-hidden">Loading...</span>
                 </div>
@@ -90,12 +119,12 @@ export default function Leaderboard() {
     return (
         <main className="min-vh-100 py-5 bg-light" aria-labelledby={headingId}>
             <div className="container">
-                {/* כותרת */}
+                {/* Heading */}
                 <div className="d-flex justify-content-between align-items-center mb-4">
                     <h1 id={headingId} className="fw-bold m-0 text-center w-100">Leaderboard</h1>
                 </div>
 
-                {/* פודיום טופ-3 */}
+                {/* Podium (Top 3) */}
                 {rows.length > 0 && (
                     <>
                         <div className="row g-4 justify-content-center mb-4">
@@ -114,13 +143,22 @@ export default function Leaderboard() {
                                                 <div className="display-5 mb-2" aria-hidden="true">{trophy}</div>
                                                 <div className="h5 mb-1" style={{ direction: "rtl" }}>{s.nickname}</div>
                                                 <div className="mb-3">
-                                                    <span className="badge bg-success me-2" aria-label={`Score ${s.score}`}>Score {s.score}</span>
+                          <span className="badge bg-success me-2" aria-label={`Score ${s.score}`}>
+                            Score {s.score}
+                          </span>
                                                 </div>
-                                                <div className="bg-dark text-white rounded-3 fw-semibold px-3 py-2 w-75" aria-label={`Rank ${rank}`}>
+                                                <div
+                                                    className="bg-dark text-white rounded-3 fw-semibold px-3 py-2 w-75"
+                                                    aria-label={`Rank ${rank}`}
+                                                >
                                                     Rank #{rank}
                                                 </div>
                                                 <div className="small text-muted mt-2">
-                                                    {dt ? <time dateTime={dt.toISOString()}>{dt.toLocaleString()}</time> : "-"}
+                                                    {dt ? (
+                                                        <time dateTime={dt.toISOString()}>{dt.toLocaleString()}</time>
+                                                    ) : (
+                                                        "-"
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
@@ -129,16 +167,18 @@ export default function Leaderboard() {
                             })}
                         </div>
 
-                        {/* שאר הרשומות */}
+                        {/* Other players table */}
                         {rest.length > 0 && (
                             <div className="card shadow-sm overflow-hidden mb-3">
                                 <div className="bg-info-subtle text-info-emphasis text-center fw-bold py-2">
                                     Other Players
                                 </div>
                                 <div className="table-responsive">
-                                    <table className="table table-striped table-hover mb-0 text-center align-middle" aria-describedby={tableCaptionId}>
-                                        <caption id={tableCaptionId} className="text-muted">
-                                        </caption>
+                                    <table
+                                        className="table table-striped table-hover mb-0 text-center align-middle"
+                                        aria-describedby={tableCaptionId}
+                                    >
+                                        <caption id={tableCaptionId} className="text-muted"></caption>
                                         <thead className="table-light">
                                         <tr>
                                             <th scope="col" style={{ width: 90 }}>Rank</th>
@@ -156,7 +196,13 @@ export default function Leaderboard() {
                                                     <td>{idx + 4}</td>
                                                     <td className="fw-semibold" style={{ direction: "rtl" }}>{s.nickname}</td>
                                                     <td className="fw-bold">{s.score}</td>
-                                                    <td>{dt ? <time dateTime={dt.toISOString()}>{dt.toLocaleString()}</time> : "-"}</td>
+                                                    <td>
+                                                        {dt ? (
+                                                            <time dateTime={dt.toISOString()}>{dt.toLocaleString()}</time>
+                                                        ) : (
+                                                            "-"
+                                                        )}
+                                                    </td>
                                                 </tr>
                                             );
                                         })}
@@ -168,14 +214,18 @@ export default function Leaderboard() {
                     </>
                 )}
 
-                {/* אם אין רשומות */}
+                {/* Empty state */}
                 {rows.length === 0 && (
-                    <div className="alert alert-info bg-white border-info text-center" role="status" aria-live="polite">
+                    <div
+                        className="alert alert-info bg-white border-info text-center"
+                        role="status"
+                        aria-live="polite"
+                    >
                         No players yet — play a round and claim the top spot!
                     </div>
                 )}
 
-                {/* Reset button + inline confirmation (only if there are rows) */}
+                {/* Reset button & inline confirmation */}
                 {rows.length > 0 && (
                     <div className="d-flex justify-content-center mt-3">
                         {!confirmReset ? (
@@ -188,10 +238,22 @@ export default function Leaderboard() {
                                 Reset Leaderboard
                             </button>
                         ) : (
-                            <div className="d-flex gap-2 align-items-center" role="group" aria-label="Confirm reset leaderboard">
+                            <div
+                                className="d-flex gap-2 align-items-center"
+                                role="group"
+                                aria-label="Confirm reset leaderboard"
+                            >
                                 <span className="text-muted">Reset leaderboard?</span>
-                                <button type="button" className="btn btn-danger btn-sm" onClick={doReset}>Confirm</button>
-                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirmReset(false)}>Cancel</button>
+                                <button type="button" className="btn btn-danger btn-sm" onClick={doReset}>
+                                    Confirm
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() => setConfirmReset(false)}
+                                >
+                                    Cancel
+                                </button>
                             </div>
                         )}
                     </div>

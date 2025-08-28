@@ -1,4 +1,3 @@
-// frontend/src/hooks/useGameEngine.js
 import { useEffect, useRef, useState } from "react";
 import { toastBus } from "../components/layout/ToastCenter";
 import { api } from "../services/api";
@@ -9,8 +8,17 @@ function buildMask(word) {
 function isSolved(mask, word) {
     return mask.split(" ").join("") === word;
 }
-const normalize = (s) => (s || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
+const normalize = (s) =>
+    (s || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
 
+/**
+ * useGameEngine
+ * Custom hook that encapsulates the main game logic:
+ * - Tracks time, attempts, hint usage, score
+ * - Loads random words from the API
+ * - Handles guesses (letter/word)
+ * - Submits scores to backend
+ */
 export default function useGameEngine({ nickname, category, onLeave }) {
     const [seconds, setSeconds] = useState(0);
     const [attempts, setAttempts] = useState(0);
@@ -28,28 +36,32 @@ export default function useGameEngine({ nickname, category, onLeave }) {
     const inputRef = useRef(null);
     const savedRef = useRef(false);
 
-    // שמור הפניה ל-onLeave בלי לשבור תלויות
+    // Store onLeave callback in ref to avoid unnecessary deps
     const onLeaveRef = useRef(onLeave);
-    useEffect(() => { onLeaveRef.current = onLeave; }, [onLeave]);
+    useEffect(() => {
+        onLeaveRef.current = onLeave;
+    }, [onLeave]);
 
-    // טיימר
+    /** Game timer (increments seconds while playing). */
     useEffect(() => {
         if (status !== "playing") return;
         const t = setInterval(() => setSeconds((s) => s + 1), 1000);
         return () => clearInterval(t);
     }, [status]);
 
-    // שליחת ניקוד בסיום
+    /** Submit score automatically once game is won (only once). */
     useEffect(() => {
         if (status === "won" && !savedRef.current) {
             savedRef.current = true;
             (async () => {
-                try { await api.submitScore(nickname, score); } catch {}
+                try {
+                    await api.submitScore(nickname, score);
+                } catch {}
             })();
         }
     }, [status, nickname, score]);
 
-    // טעינת מילה חדשה — תלוי רק ב-nickname/category (לא בזהות פונקציה)
+    /** Load new random word whenever nickname/category change. */
     useEffect(() => {
         if (!nickname || !category) return;
 
@@ -57,7 +69,10 @@ export default function useGameEngine({ nickname, category, onLeave }) {
             try {
                 const chosen = await api.getRandomWord(category);
                 if (!chosen || !chosen.word) {
-                    toastBus.show("No words found for this category. Please choose another.", "warning");
+                    toastBus.show(
+                        "No words found for this category. Please choose another.",
+                        "warning"
+                    );
                     onLeaveRef.current?.();
                     return;
                 }
@@ -84,14 +99,19 @@ export default function useGameEngine({ nickname, category, onLeave }) {
                 onLeaveRef.current?.();
             }
         })();
-    }, [nickname, category]); // ← אין onLeave כאן
+    }, [nickname, category]);
 
+    /**
+     * Reveal letters in the mask for a given guess (letter or full word).
+     * Returns object with number of new letters revealed and solved status.
+     */
     function revealFor(guessRaw) {
         const word = secretWord.toUpperCase();
         const baseMask = revealed || buildMask(word);
         const maskArr = baseMask.split(" ");
         const guess = normalize(guessRaw);
-        if (!guess) return { newlyRevealed: 0, solved: false, fullWordCorrect: false };
+        if (!guess)
+            return { newlyRevealed: 0, solved: false, fullWordCorrect: false };
 
         if (guess.length === 1) {
             let newly = 0;
@@ -120,6 +140,7 @@ export default function useGameEngine({ nickname, category, onLeave }) {
         return { newlyRevealed: 0, solved: false, fullWordCorrect: false };
     }
 
+    /** Handle single-letter guess. Updates score and game state. */
     function handleLetterGuess(letterRaw) {
         if (status !== "playing") return;
         const letter = normalize(letterRaw);
@@ -140,11 +161,15 @@ export default function useGameEngine({ nickname, category, onLeave }) {
         }
     }
 
+    /** Handle form submission or manual guess input (letter or word). */
     function handleGuess(e, directValue) {
         e?.preventDefault?.();
         if (status !== "playing") return;
 
-        const raw = typeof directValue === "string" ? directValue : (inputRef.current?.value || "");
+        const raw =
+            typeof directValue === "string"
+                ? directValue
+                : inputRef.current?.value || "";
         const clean = normalize(raw);
 
         if (inputRef.current) {
@@ -172,22 +197,24 @@ export default function useGameEngine({ nickname, category, onLeave }) {
             return;
         }
 
+        // Invalid length
         setAttempts((a) => a + 1);
         setScore((s) => s - 10);
-        toastBus.show(`Invalid length (${clean.length}). Must be exactly ${word.length}.`, "warning");
+        toastBus.show(
+            `Invalid length (${clean.length}). Must be exactly ${word.length}.`,
+            "warning"
+        );
     }
 
-    // --- HINT: לא לחשוף אות; רק להציג את הטקסט של hint ב-UI ולהוריד ניקוד ---
+    /** Handle hint usage (costs points, only once). */
     function handleHint() {
         if (hintUsed || !secretWord || status !== "playing") return;
-
         setHintUsed(true);
         setScore((s) => s - 15);
-
-        // בכוונה לא נוגעים ב-'revealed' כדי שלא תיחשף אות.
-        // GuessPanel מציג את הטקסט של הרמז כשהדגל hintUsed=true.
+        // Does not reveal letters, only enables hint text in UI
     }
 
+    /** Leave game: clears nickname and notifies listeners. */
     function handleLeave() {
         sessionStorage.removeItem("nickname");
         window.dispatchEvent(new Event("nickname-changed"));
@@ -195,11 +222,20 @@ export default function useGameEngine({ nickname, category, onLeave }) {
     }
 
     return {
-        seconds, attempts, hintUsed,
-        secretWord, revealed, status, hint,
+        seconds,
+        attempts,
+        hintUsed,
+        secretWord,
+        revealed,
+        status,
+        hint,
         inputRef,
-        handleGuess, handleLetterGuess, handleHint, handleLeave,
-        correctLetters, wrongLetters,
+        handleGuess,
+        handleLetterGuess,
+        handleHint,
+        handleLeave,
+        correctLetters,
+        wrongLetters,
         score,
     };
 }

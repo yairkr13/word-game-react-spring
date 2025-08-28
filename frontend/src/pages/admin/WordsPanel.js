@@ -1,16 +1,27 @@
-// src/pages/admin/WordsPanel.js
 import React, { useEffect, useState, useCallback } from "react";
 import { api } from "../../services/api";
 import { toastBus } from "../../components/layout/ToastCenter";
 
+/**
+ * WordsPanel
+ * Admin panel for managing words inside a selected category:
+ * - Load words by category
+ * - Add new words with hints
+ * - Delete existing words
+ * - Handle server errors gracefully (server down vs. logical errors)
+ */
 export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
     const [words, setWords] = useState([]);
     const [loading, setLoading] = useState(false);
     const [form, setForm] = useState({ word: "", hint: "" });
 
-    // מזהה “שרת נפל” אמיתי (רשת/5xx)
+    /** Utility: detect "server down" (network or 5xx error). */
     const isServerDown = (e) => !e?.status || e.status >= 500;
 
+    /**
+     * Load all words for the current category.
+     * Clears list on 404 (empty category) or server down.
+     */
     const loadWords = useCallback(async () => {
         if (!selected) {
             setWords([]);
@@ -21,14 +32,12 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
             const list = await api.getWordsByCategory(selected);
             setWords(Array.isArray(list) ? list : []);
         } catch (e) {
-            // 404 על טעינה = אין מילים בקטגוריה → לא באנר
             if (e?.status === 404) {
                 setWords([]);
             } else if (isServerDown(e)) {
                 onServerDown?.();
                 setWords([]);
             } else {
-                // שגיאה רכה אחרת בטעינה
                 toastBus.warning(e.friendly || "Could not load words.");
             }
         } finally {
@@ -36,19 +45,21 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
         }
     }, [selected, onServerDown]);
 
+    // Initial + category-change load
     useEffect(() => {
-        // ה־Promise לא מנוהל בכוונה → מסמנים זאת עם void
         void loadWords();
     }, [loadWords]);
 
+    /**
+     * Add a new word + hint to the current category.
+     * Validates required fields, shows toast feedback.
+     */
     const addWord = async (ev) => {
         ev?.preventDefault?.();
         const w = (form.word || "").trim();
         const h = (form.hint || "").trim();
 
         if (!selected) return;
-
-        // ✅ ולידציה בצד לקוח
         if (!w) {
             toastBus.warning("Word is required.");
             return;
@@ -61,24 +72,24 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
         try {
             await api.addWord(selected, w, h);
             toastBus.success("Word added");
-
-            // מעדכנים אובייקט ישירות (לא updater function) כדי למנוע רעש טיפוסים
-            setForm({ word: "", hint: "" });
-
+            setForm({ word: "", hint: "" }); // clear form
             await loadWords();
             onWordsChanged?.();
         } catch (e) {
-            // ❗ שגיאה לוגית → טוסט כתום, לא באנר
             if (e?.status === 400 || e?.status === 409) {
                 toastBus.warning(e.friendly || "Invalid input");
-                return;
+            } else if (isServerDown(e)) {
+                onServerDown?.();
+            } else {
+                toastBus.error(e.friendly || "Unexpected error");
             }
-            // 🔴 שרת/רשת למטה → באנר
-            if (isServerDown(e)) onServerDown?.();
-            else toastBus.error(e.friendly || "Unexpected error");
         }
     };
 
+    /**
+     * Delete a word from the current category.
+     * Updates word list and notifies parent.
+     */
     const deleteWord = async (wordToDelete) => {
         if (!selected || !wordToDelete) return;
         try {
@@ -88,12 +99,12 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
             onWordsChanged?.();
         } catch (e) {
             if (e?.status === 400 || e?.status === 409) {
-                // ❗ שגיאה לוגית → טוסט כתום
                 toastBus.warning(e.friendly || "Invalid request");
-                return;
+            } else if (isServerDown(e)) {
+                onServerDown?.();
+            } else {
+                toastBus.error(e.friendly || "Unexpected error");
             }
-            if (isServerDown(e)) onServerDown?.();
-            else toastBus.error(e.friendly || "Unexpected error");
         }
     };
 

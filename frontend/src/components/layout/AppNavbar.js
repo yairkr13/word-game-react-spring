@@ -2,11 +2,18 @@ import React, { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { toastBus } from "./ToastCenter";
 
+/**
+ * AppNavbar
+ * Global navigation bar for the app.
+ * - Shows main sections (Home, Game, Leaderboard, Admin, About)
+ * - Disables "Game" link unless user is inside a game route
+ * - Listens for nickname changes (via sessionStorage events)
+ */
 export default function AppNavbar() {
     const location = useLocation();
-    const inGame = location.pathname.startsWith("/game"); // רק בעמוד המשחק
+    const inGame = location.pathname.startsWith("/game");
 
-    // נשמר כדי לאפשר הודעה מותאמת אם לוחצים כשהוא כבוי (לא חובה nickname כאן)
+    // Track whether nickname exists in sessionStorage
     const [hasNick, setHasNick] = useState(!!sessionStorage.getItem("nickname"));
     useEffect(() => {
         const onChange = () => setHasNick(!!sessionStorage.getItem("nickname"));
@@ -23,7 +30,10 @@ export default function AppNavbar() {
     return (
         <nav className="navbar navbar-expand-lg bg-body-tertiary sticky-top shadow-sm">
             <div className="container">
-                <NavLink className="navbar-brand fw-semibold d-flex align-items-center gap-2" to="/">
+                <NavLink
+                    className="navbar-brand fw-semibold d-flex align-items-center gap-2"
+                    to="/"
+                >
                     🔤 <span>Word Game</span>
                 </NavLink>
 
@@ -42,7 +52,9 @@ export default function AppNavbar() {
                 <div id="mainNav" className="collapse navbar-collapse">
                     <ul className="navbar-nav ms-auto gap-lg-1">
                         <li className="nav-item">
-                            <NavLink className={linkClass} to="/">🏠 Home</NavLink>
+                            <NavLink className={linkClass} to="/">
+                                🏠 Home
+                            </NavLink>
                         </li>
 
                         <li className="nav-item">
@@ -56,7 +68,7 @@ export default function AppNavbar() {
                                 onClick={(e) => {
                                     if (!inGame) {
                                         e.preventDefault();
-                                        // הודעה נעימה: מתחילים משחק חדש רק דרך Home
+                                        // Prevents direct navigation when not in a game
                                         toastBus.show(
                                             hasNick
                                                 ? "To start a new round, go to Home and choose a category."
@@ -71,15 +83,21 @@ export default function AppNavbar() {
                         </li>
 
                         <li className="nav-item">
-                            <NavLink className={linkClass} to="/leaderboard">🏆 Leaderboard</NavLink>
+                            <NavLink className={linkClass} to="/leaderboard">
+                                🏆 Leaderboard
+                            </NavLink>
                         </li>
 
                         <li className="nav-item">
-                            <NavLink className={linkClass} to="/admin">🛠️ Admin</NavLink>
+                            <NavLink className={linkClass} to="/admin">
+                                🛠️ Admin
+                            </NavLink>
                         </li>
 
                         <li className="nav-item">
-                            <NavLink className={linkClass} to="/about">ℹ️ About</NavLink>
+                            <NavLink className={linkClass} to="/about">
+                                ℹ️ About
+                            </NavLink>
                         </li>
                     </ul>
                 </div>

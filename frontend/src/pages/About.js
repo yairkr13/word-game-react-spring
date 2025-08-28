@@ -1,6 +1,18 @@
 import React from "react";
 import { Link } from "react-router-dom";
 
+/**
+ * About
+ * Static informational page about the project.
+ * Sections included:
+ * - Hero / introduction
+ * - Quick Start instructions
+ * - Scoring overview
+ * - Feature list
+ * - Tech stack details
+ * - FAQ (accordion)
+ * - Contributors
+ */
 export default function About() {
     return (
         <main className="row justify-content-center">

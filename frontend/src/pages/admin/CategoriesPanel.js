@@ -3,6 +3,14 @@ import { toastBus } from "../../components/layout/ToastCenter";
 
 const AZ = /^[A-Za-z]+$/;
 
+/**
+ * CategoriesPanel
+ * Admin panel for managing categories:
+ * - Add new categories (with validation)
+ * - Delete categories
+ * - Select a category for word management
+ * - Display word counts per category
+ */
 export default function CategoriesPanel({
                                             categories,
                                             onAddCategory,
@@ -18,9 +26,9 @@ export default function CategoriesPanel({
     const inputId = useId();
     const helpId = `${inputId}-help`;
 
+    /** Handle add-category form submission with validations and toast feedback. */
     async function submitAdd(e) {
         e.preventDefault();
-
         const raw = (newCategory || "").trim().toLowerCase();
 
         if (raw.length === 0) {
@@ -50,23 +58,22 @@ export default function CategoriesPanel({
         }
     }
 
+    /** Handle deletion of a category with toast feedback. */
     async function handleDelete(cat) {
         try {
             setDeletingCategory(cat);
             const res = await onDeleteCategory(cat);
-            // אם onDeleteCategory לא מחזיר אובייקט, פשוט נציג הצלחה
             if (!res || res.ok !== false) {
                 toastBus.success(`Category "${cat}" deleted`);
             } else {
                 toastBus.error(res.error || `Failed to delete "${cat}"`);
             }
-        } catch (e) {
+        } catch {
             toastBus.error(`Failed to delete "${cat}"`);
         } finally {
             setDeletingCategory(null);
         }
     }
-
 
     return (
         <div className="card border-0 shadow-sm rounded-4 h-100">
@@ -85,9 +92,7 @@ export default function CategoriesPanel({
                 >
                     <div className="col-8">
                         <div className="input-group">
-                            <label className="input-group-text" htmlFor={inputId}>
-                                A–Z
-                            </label>
+                            <label className="input-group-text" htmlFor={inputId}>A–Z</label>
                             <input
                                 id={inputId}
                                 name="category"
@@ -120,7 +125,11 @@ export default function CategoriesPanel({
                 <hr className="my-4" />
 
                 {categories.length === 0 ? (
-                    <div className="alert alert-light border mb-0" role="status" aria-live="polite">
+                    <div
+                        className="alert alert-light border mb-0"
+                        role="status"
+                        aria-live="polite"
+                    >
                         No categories yet. Add one above.
                     </div>
                 ) : (

@@ -4,45 +4,61 @@ import { api } from "../services/api";
 
 const AZ = /^[a-z]+$/i;
 
-/** Detect "server is down": no response OR HTTP 5xx */
+/** Helper: detect if server is unreachable or returned 5xx. */
 function isServerDown(err) {
     return !err?.status || (typeof err.status === "number" && err.status >= 500);
 }
 
+/**
+ * useCategories
+ * React hook to manage categories and their word counts.
+ * Provides:
+ * - Category list + selection
+ * - Word counts per category
+ * - API actions: add/delete category
+ * - Error handling for server downtime
+ */
 export function useCategories() {
-    const [categories, setCategories] = useState([]);   // ["animals", ...]
-    const [selected, setSelected] = useState("");       // current selected category
-    const [counts, setCounts] = useState({});           // { animals: 3, fruits: 0, ... }
+    const [categories, setCategories] = useState([]);     // e.g., ["animals", "fruits"]
+    const [selected, setSelected] = useState("");         // currently selected category
+    const [counts, setCounts] = useState({});             // { animals: 3, fruits: 0, ... }
 
-    // server/error state so pages can decide what to render
+    // Server / error state
     const [serverAvailable, setServerAvailable] = useState(true);
     const [errorMsg, setErrorMsg] = useState(null);
 
-    // internal: bump to force reload after words add/remove
+    // Internal trigger to re-fetch when words change
     const [wordsVersion, setWordsVersion] = useState(0);
 
     const SERVER_DOWN_MSG =
         "⚠️ Cannot display categories and words because the server is unavailable. Please try again later.";
 
-    /** Load categories and word-counts. */
+    /**
+     * Refresh categories and their word counts from the backend.
+     * - Loads category list
+     * - Loads counts (fails gracefully if endpoint unavailable)
+     * - Updates selection if current category was deleted
+     */
     const refreshCategoriesAndCounts = useCallback(async () => {
         try {
             setErrorMsg(null);
 
-            const arr = await api.getCategories(); // throws with .friendly/.status if server down
+            const arr = await api.getCategories();
             const cats = Array.isArray(arr) ? arr : [];
             setCategories(cats);
 
-            // counts map from server; be resilient when endpoint fails
+            // Try fetching counts; if fails, use empty object
             const map = (await api.getWordCounts().catch(() => ({}))) || {};
-            const fullMap = Object.fromEntries(cats.map((c) => [c, Number(map[c] || 0)]));
+            const fullMap = Object.fromEntries(
+                cats.map((c) => [c, Number(map[c] || 0)])
+            );
             setCounts(fullMap);
 
             if (selected && !cats.includes(selected)) setSelected("");
 
             setServerAvailable(true);
             setErrorMsg(null);
-        } catch (e) {
+        } catch {
             setServerAvailable(false);
             setErrorMsg(SERVER_DOWN_MSG);
             setCategories([]);
@@ -51,17 +67,22 @@ export function useCategories() {
         }
     }, [selected]);
 
+    // Initial load
     useEffect(() => {
-        void refreshCategoriesAndCounts(); // מבהיר במפורש שמתעלמים מה-Promise
+        void refreshCategoriesAndCounts();
     }, [refreshCategoriesAndCounts]);
 
-    // Any time words change, refresh counts/categories
+    // Reload when wordsVersion changes
     useEffect(() => {
         (async () => {
             await refreshCategoriesAndCounts();
         })();
     }, [wordsVersion, refreshCategoriesAndCounts]);
 
+    /**
+     * Add a new category by name.
+     * Performs validation and updates state after success.
+     */
     async function addCategory(nameRaw) {
         const name = (nameRaw || "").trim().toLowerCase();
 
@@ -73,7 +94,6 @@ export function useCategories() {
             await api.addCategory(name);
             await refreshCategoriesAndCounts();
             setSelected(name);
-            // optional: notify others
             window.dispatchEvent(new Event("categories-changed"));
             return { ok: true };
         } catch (e) {
@@ -85,6 +105,10 @@ export function useCategories() {
         }
     }
 
+    /**
+     * Delete an existing category.
+     * Clears selection if the deleted category was active.
+     */
     async function deleteCategory(cat) {
         try {
             await api.deleteCategory(cat);
@@ -101,7 +125,7 @@ export function useCategories() {
         }
     }
 
-    /** Allow children (e.g., WordsPanel) to flip the page into the server-down banner immediately. */
+    /** Mark server as down immediately (child panels can use this). */
     const markServerDown = useCallback(() => {
         setServerAvailable(false);
         setErrorMsg(SERVER_DOWN_MSG);
@@ -116,10 +140,9 @@ export function useCategories() {
         deleteCategory,
         bumpWordsVersion: () => setWordsVersion((v) => v + 1),
 
-        // allow pages to render a clean “server down” state
         serverAvailable,
         errorMsg,
         reload: refreshCategoriesAndCounts,
-        markServerDown, // for child panels to call on failure
+        markServerDown,
     };
 }

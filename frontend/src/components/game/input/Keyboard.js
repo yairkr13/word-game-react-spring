@@ -6,13 +6,28 @@ const EN_LAYOUT = [
     ["z","x","c","v","b","n","m"]
 ];
 
+/**
+ * Keyboard
+ * On-screen QWERTY keyboard component.
+ * - Renders three rows of letters
+ * - Highlights letters based on guess result (hit/miss/unused)
+ * - Calls `onLetter` when a key is clicked
+ *
+ * @param {Object} props
+ * @param {Function} props.onLetter - Callback when a key is clicked
+ * @param {boolean} props.disabled - Disables all keys if true
+ * @param {Set<string>} props.guessedLetters - Set of correctly guessed uppercase letters
+ * @param {Set<string>} props.wrongLetters - Set of incorrectly guessed uppercase letters
+ */
 export default function Keyboard({
                                      onLetter,
                                      disabled = false,
-                                     guessedLetters = new Set(), // אותיות נכונות (UPPERCASE)
-                                     wrongLetters = new Set()    // אותיות שגויות (UPPERCASE)
+                                     guessedLetters = new Set(),
+                                     wrongLetters = new Set()
                                  }) {
     const rowStyle = { display: "flex", gap: 6, justifyContent: "center", margin: "6px 0" };
+
+    // Button styling changes depending on state (unused, hit, miss)
     const btnStyle = (state) => ({
         padding: "10px 12px",
         minWidth: 36,
@@ -28,7 +43,10 @@ export default function Keyboard({
         ...(state === "miss" ? { background: "#fee2e2", borderColor: "#f87171" } : {})
     });
 
-    // נרמול הבדיקה ל-UPPERCASE כדי להתאים לסטים שמגיעים מההוק
+    /**
+     * Determines key state based on guessed/wrong sets.
+     * Normalizes everything to uppercase for consistency.
+     */
     const stateOf = (ch) => {
         const chUp = ch.toUpperCase();
         if (guessedLetters.has(chUp)) return "hit";
@@ -49,9 +67,9 @@ export default function Keyboard({
                                 type="button"
                                 style={btnStyle(s)}
                                 disabled={disabled || s !== "unused"}
-                                onClick={() => onLetter && onLetter(chUp)}  // שולחים UPPERCASE להוק
-                                onMouseDown={(e) => e.currentTarget.style.transform = "scale(0.98)"}
-                                onMouseUp={(e) => e.currentTarget.style.transform = "scale(1)"}
+                                onClick={() => onLetter && onLetter(chUp)} // always send uppercase to handler
+                                onMouseDown={(e) => (e.currentTarget.style.transform = "scale(0.98)")}
+                                onMouseUp={(e) => (e.currentTarget.style.transform = "scale(1)")}
                             >
                                 {chUp}
                             </button>

@@ -1,6 +1,28 @@
 import React, { useId } from "react";
-import Keyboard from "./Keyboard"; // כן בשימוש
+import Keyboard from "./Keyboard";
 
+/**
+ * GuessPanel
+ * Main user interaction panel for guessing letters or the full word.
+ * - Displays the partially revealed word
+ * - Provides input field for guesses
+ * - Shows optional hint when used
+ * - Renders the on-screen keyboard
+ *
+ * @param {Object} props
+ * @param {string} props.revealed - Current revealed state of the word
+ * @param {string} props.hint - Hint text for the word
+ * @param {boolean} props.hintUsed - Whether the hint was already used
+ * @param {string} props.status - Current game status ('playing' | 'won' | 'submitting-score' | 'score-error')
+ * @param {React.RefObject<HTMLInputElement>} props.inputRef - Ref to the guess input field
+ * @param {Function} props.onGuess - Callback when a guess is submitted
+ * @param {Function} props.onLetter - Callback when a letter is selected via keyboard
+ * @param {Function} props.onHint - Callback when hint button is pressed
+ * @param {Function} props.onLeave - Callback when leave button is pressed
+ * @param {string} props.secretWord - The target word being guessed
+ * @param {string[]} props.guessedLetters - Letters guessed correctly so far
+ * @param {string[]} props.wrongLetters - Letters guessed incorrectly so far
+ */
 export default function GuessPanel({
                                        revealed,
                                        hint,
@@ -15,9 +37,12 @@ export default function GuessPanel({
                                        guessedLetters,
                                        wrongLetters,
                                    }) {
-    const guessId = useId(); // id יציב לשדה הניחוש
+    const guessId = useId();
 
-    // מאשר רק אותיות באנגלית
+    /**
+     * Sanitizes input field to allow only English letters (A-Z).
+     * Removes any invalid characters and preserves cursor position.
+     */
     function allowEnglishOnly(e) {
         const raw = e.target.value || "";
         const cleaned = raw.replace(/[^a-zA-Z]/g, "");
@@ -35,7 +60,10 @@ export default function GuessPanel({
         }
     }
 
-    // עוטף את onGuess כדי שנוכל לאכוף כללים לפני הקריאה ללוגיקה
+    /**
+     * Handles form submission for a guess.
+     * Ensures game is active and input is non-empty before triggering onGuess.
+     */
     function handleSubmit(e) {
         e.preventDefault();
         if (status !== "playing") return;
@@ -102,10 +130,10 @@ export default function GuessPanel({
                 </form>
 
                 <Keyboard
-                          disabled={status !== "playing"}
-                          onLetter={onLetter}
-                          guessedLetters={new Set(guessedLetters || [])}
-                          wrongLetters={new Set(wrongLetters || [])}
+                    disabled={status !== "playing"}
+                    onLetter={onLetter}
+                    guessedLetters={new Set(guessedLetters || [])}
+                    wrongLetters={new Set(wrongLetters || [])}
                 />
             </div>
         </div>

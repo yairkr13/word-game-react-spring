@@ -1,46 +1,54 @@
-// frontend/src/components/layout/ToastCenter.js
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 /**
- * גלובל באס לטוסטים. ניתן להאזין אליו ולהציג טוסטים מכל מקום באפליקציה.
- * show(msg, variant, ms) נשאר הפונקציה הבסיסית.
- * נוספו שורטקאטס: success/error/warning/info.
+ * toastBus
+ * Global pub-sub object for triggering toast notifications.
+ * Any component can call toastBus.show()/success()/error()/warning()/info()
+ * and the ToastCenter will render them.
  */
 export const toastBus = {
     listeners: [],
 
     /**
-     * Show a toast.
+     * Show a toast with message, variant, and duration.
      * @param {string} msg
      * @param {"danger"|"success"|"warning"|"info"|"primary"|"secondary"|"light"|"dark"} variant
-     * @param {number} ms
+     * @param {number} ms - Duration in milliseconds before auto-dismiss
      */
     show(msg, variant = "danger", ms = 3500) {
         this.listeners.forEach((fn) => fn({ msg, variant, ms }));
     },
 
-    // ✅ Shortcuts קריאים
+    // Convenience shortcuts
     success(msg, ms = 3500) { this.show(msg, "success", ms); },
     error(msg, ms = 3500)   { this.show(msg, "danger",  ms); },
     warning(msg, ms = 3500) { this.show(msg, "warning", ms); },
     info(msg, ms = 3500)    { this.show(msg, "info",    ms); },
 };
 
+/**
+ * ToastCenter
+ * React component that listens to toastBus events and renders toast notifications.
+ * - Supports deduplication of repeated messages within a short window
+ * - Cleans up timers when unmounted or when route changes
+ */
 export default function ToastCenter() {
     const [toasts, setToasts] = useState([]);
     const idRef = useRef(0);
-    const timersRef = useRef(new Map()); // id -> timeoutId
+    const timersRef = useRef(new Map()); // Maps toast id -> timeoutId
     const mountedRef = useRef(false);
 
-
+    // Deduplication window (ms)
     const DEDUP_MS = 1500;
 
-    const lastShownRef = useRef(/** @type {{ msg: string, variant: string, ts: number, id: number|null }} */
-        ({ msg: "", variant: "", ts: 0, id: null }));
+    // Tracks last shown toast to detect duplicates
+    const lastShownRef = useRef(
+        /** @type {{ msg: string, variant: string, ts: number, id: number|null }} */
+        ({ msg: "", variant: "", ts: 0, id: null })
+    );
 
-
-    const location = useLocation(); // watch for route changes
+    const location = useLocation();
 
     const clearTimer = (id) => {
         const tid = timersRef.current.get(id);
@@ -64,12 +72,13 @@ export default function ToastCenter() {
         mountedRef.current = true;
 
         /**
+         * Toast event handler.
+         * Accepts payload with msg/variant/ms or __clear command.
          * @typedef {{ msg?: string, variant?: string, ms?: number, __clear?: boolean }} ToastPayload
          */
-        /** @type {(payload: ToastPayload) => void} */
         const onShow = (payload) => {
-            // global clear command (used when route changes, or toastBus.clearAll())
-            if (payload && payload['__clear']) {
+            if (payload && payload["__clear"]) {
+                // Global clear command (used on route changes, etc.)
                 for (const [, tid] of timersRef.current) clearTimeout(tid);
                 timersRef.current.clear();
                 lastShownRef.current = { msg: "", variant: "", ts: 0, id: null };
@@ -82,8 +91,11 @@ export default function ToastCenter() {
             const last = lastShownRef.current;
 
             setToasts((prev) => {
-                const matchIdx = prev.findIndex((t) => t.msg === msg && t.variant === variant);
+                const matchIdx = prev.findIndex(
+                    (t) => t.msg === msg && t.variant === variant
+                );
 
+                // Merge into existing toast if same message within dedup window
                 if (matchIdx !== -1 && now - last.ts < DEDUP_MS) {
                     const target = prev[matchIdx];
                     const updated = { ...target, count: (target.count || 1) + 1 };
@@ -94,6 +106,7 @@ export default function ToastCenter() {
                     return next;
                 }
 
+                // Otherwise create a new toast
                 const id = ++idRef.current;
                 const next = [...prev, { id, msg, variant, ms, count: 1 }];
                 startTimer(id, ms);
@@ -111,9 +124,8 @@ export default function ToastCenter() {
         };
     }, []);
 
-    // 🔹 Clear toasts automatically on route change
+    // Auto-clear toasts on route change
     useEffect(() => {
-        // Any time the pathname or query changes, clear current toasts
         for (const [, tid] of timersRef.current) clearTimeout(tid);
         timersRef.current.clear();
         lastShownRef.current = { msg: "", variant: "", ts: 0, id: null };

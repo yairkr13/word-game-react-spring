@@ -1,6 +1,14 @@
 // src/pages/NotFound.jsx
 import { Link } from "react-router-dom";
 
+/**
+ * NotFound
+ * 404 page component:
+ * - Shown when no route matches
+ * - Displays error message and link back to home
+ *
+ * @returns {JSX.Element}
+ */
 export default function NotFound() {
     return (
         <div className="d-flex flex-column justify-content-center align-items-center vh-100 bg-light">

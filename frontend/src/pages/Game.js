@@ -1,4 +1,3 @@
-// frontend/src/pages/Game.js
 import React, { useEffect, useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toastBus } from "../components/layout/ToastCenter";
@@ -11,6 +10,13 @@ import { api } from "../services/api";
 
 const PENDING_KEY = "pendingScore";
 
+/**
+ * Game
+ * Main game page wrapper.
+ * - Uses useGameEngine for core logic
+ * - Handles score submission and persistence
+ * - Displays GuessPanel, GameHeader, GameResult
+ */
 export default function Game() {
     const query = useQuery();
     const navigate = useNavigate();
@@ -35,23 +41,33 @@ export default function Game() {
     }, [nickname, category, redirectHome]);
 
     const {
-        seconds, attempts, hintUsed,
-        secretWord, revealed, status, hint,
+        seconds,
+        attempts,
+        hintUsed,
+        secretWord,
+        revealed,
+        status,
+        hint,
         inputRef,
-        handleGuess, handleLetterGuess, handleHint, handleLeave,
-        correctLetters, wrongLetters, score,
+        handleGuess,
+        handleLetterGuess,
+        handleHint,
+        handleLeave,
+        correctLetters,
+        wrongLetters,
+        score,
     } = useGameEngine({ nickname, category, onLeave: goHome });
 
-    // Show "lost" if game finished with negative score
+    // If score is negative at the end, mark as "lost"
     const finalStatus = status !== "playing" && Number(score) < 0 ? "lost" : status;
 
-    /* ---------------- Save score at end-of-game ----------------
-       - We attempt to submit the score once, when status turns from "playing" to another state.
-       - If the server is unavailable, we show an inline banner with "Try again".
-       - We also stash a pending copy locally for later retry.
-    ------------------------------------------------------------- */
+    /**
+     * Score submission logic
+     * - Submits once when game ends
+     * - If server unavailable: saves pending score in localStorage
+     */
     const submittedRef = useRef(false);
-    const [scoreSaved, setScoreSaved] = useState(null); // null = unknown, true/false = saved/failed
+    const [scoreSaved, setScoreSaved] = useState(null); // null=unknown, true/false=saved/failed
 
     const clearPendingIfMatch = useCallback(() => {
         try {
@@ -61,7 +77,9 @@ export default function Game() {
             if (p && p.nickname === nickname && Number(p.score) === Number(score)) {
                 localStorage.removeItem(PENDING_KEY);
             }
-        } catch {/* ignore */}
+        } catch {
+            /* ignore */
+        }
     }, [nickname, score]);
 
     useEffect(() => {
@@ -77,8 +95,13 @@ export default function Game() {
             } catch {
                 setScoreSaved(false);
                 try {
-                    localStorage.setItem(PENDING_KEY, JSON.stringify({ nickname, score, ts: Date.now() }));
-                } catch {/* ignore */}
+                    localStorage.setItem(
+                        PENDING_KEY,
+                        JSON.stringify({ nickname, score, ts: Date.now() })
+                    );
+                } catch {
+                    /* ignore */
+                }
                 toastBus.show(
                     "Could not save your score because the server is unavailable. You can try again later.",
                     "danger"
@@ -88,7 +111,7 @@ export default function Game() {
         void doSubmit();
     }, [status, nickname, score, clearPendingIfMatch]);
 
-    // Manual retry handler
+    /** Manual retry handler for score submission */
     const retrySave = useCallback(async () => {
         try {
             await api.submitScore(nickname, score, { silent: true });
@@ -103,7 +126,7 @@ export default function Game() {
 
     return (
         <div className="row g-3">
-            {/* Raw score (can be negative while playing) */}
+            {/* Top header with stats */}
             <GameHeader
                 nickname={nickname}
                 category={category}
@@ -117,7 +140,7 @@ export default function Game() {
                     revealed={revealed}
                     hint={hint}
                     hintUsed={hintUsed}
-                    status={status}            // original status used to disable inputs
+                    status={status} // original status used to disable inputs
                     inputRef={inputRef}
                     onGuess={handleGuess}
                     onLetter={handleLetterGuess}
@@ -131,18 +154,24 @@ export default function Game() {
                 {status !== "playing" && (
                     <>
                         <GameResult
-                            status={finalStatus}   // display status (adjusted)
+                            status={finalStatus} // adjusted status for "lost"
                             secretWord={secretWord}
                             score={score}
                         />
 
-                        {/* Inline banner only if saving failed */}
+                        {/* Inline retry banner if saving failed */}
                         {scoreSaved === false && (
-                            <div className="alert alert-danger mt-3 d-flex align-items-center" role="alert">
-                                <span className="me-2">
-                                    We couldn't save your score (server seems down).
-                                </span>
-                                <button className="btn btn-outline-light btn-sm ms-auto" onClick={retrySave}>
+                            <div
+                                className="alert alert-danger mt-3 d-flex align-items-center"
+                                role="alert"
+                            >
+                <span className="me-2">
+                  We couldn't save your score (server seems down).
+                </span>
+                                <button
+                                    className="btn btn-outline-light btn-sm ms-auto"
+                                    onClick={retrySave}
+                                >
                                     Try again
                                 </button>
                             </div>
