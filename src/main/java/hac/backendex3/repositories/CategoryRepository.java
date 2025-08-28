@@ -21,27 +21,16 @@ public class CategoryRepository {
 
     private final Set<String> categories = new HashSet<>();
 
-    /**
-     * Creates a new empty category repository.
-     * <p>
-     * No loading from disk — always starts empty.
-     */
-    public CategoryRepository() {
-        // intentionally empty
-    }
+    /** Always starts empty (no loading from disk). */
+    public CategoryRepository() { }
 
-    /**
-     * Retrieves all categories.
-     *
-     * @return a new {@link HashSet} containing all category names (never null)
-     */
+    /** @return a new {@link HashSet} containing all category names (never null) */
     public synchronized Set<String> getAll() {
         return new HashSet<>(categories);
     }
 
     /**
      * Adds a category to the repository.
-     * <p>
      * The name is normalized (trimmed, lower-cased). Empty strings are rejected.
      *
      * @param name the category name
@@ -53,10 +42,7 @@ public class CategoryRepository {
     }
 
     /**
-     * Removes a category by name.
-     * <p>
-     * The name is normalized before lookup.
-     *
+     * Removes a category by name (normalized).
      * @param name category name to remove
      * @return true if removed, false if not present
      */
@@ -65,24 +51,12 @@ public class CategoryRepository {
         return categories.remove(n);
     }
 
-    /**
-     * Clears all categories.
-     */
+    /** Clears all categories. */
     public synchronized void clearAll() {
         categories.clear();
     }
 
-    /**
-     * Normalizes a category string:
-     * <ul>
-     *   <li>null → ""</li>
-     *   <li>trims whitespace</li>
-     *   <li>converts to lowercase</li>
-     * </ul>
-     *
-     * @param s input string (may be null)
-     * @return normalized string (never null)
-     */
+    /** Normalizes a category string to trimmed lowercase; null → "". */
     private static String normalize(String s) {
         return Objects.toString(s, "").trim().toLowerCase();
     }

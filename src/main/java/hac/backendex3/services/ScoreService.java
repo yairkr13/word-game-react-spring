@@ -1,82 +1,67 @@
 package hac.backendex3.services;
 
 import hac.backendex3.repositories.ScoreEntry;
+import hac.backendex3.repositories.ScoreRepository;
 import org.springframework.stereotype.Service;
 
-import java.io.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Service class for managing player scores.
- * <p>
+ * Service for scoreboard business logic.
  * Responsibilities:
- * <ul>
- *   <li>Maintain a single best score per nickname (case-insensitive).</li>
- *   <li>Allow submitting new scores (only updates if higher).</li>
- *   <li>Retrieve top-N scores, or all scores, sorted by score and submission time.</li>
- *   <li>Reset (clear all) scores.</li>
- *   <li>Persist scores to disk using serialization.</li>
- * </ul>
+ * - Keep a single best score per nickname (case-insensitive).
+ * - Submit new scores (update only if higher).
+ * - Provide top-N and full sorted listing.
+ * - Clear all scores.
+ * Persistence is delegated to {@link ScoreRepository}.
  */
 @Service
 public class ScoreService {
 
-    /** In-memory map of best score per nickname (normalized = lowercase+trim). */
+    /** In-memory map: normalized nickname → best ScoreEntry. */
     private final Map<String, ScoreEntry> bestByNickname = new ConcurrentHashMap<>();
 
-    /** Path to serialized scores file. */
-    private static final String FILE = "src/main/java/hac/backendex3/data/scores.ser";
+    private final ScoreRepository repo;
 
-    /** Constructs the service and loads persisted scores from disk. */
-    public ScoreService() { loadFromDisk(); }
+    public ScoreService(ScoreRepository repo) {
+        this.repo = repo;
+        bestByNickname.putAll(repo.loadBestByNickname());
+    }
 
-    /**
-     * Normalizes a nickname: trim + lowercase (locale ROOT).
-     *
-     * @param s raw nickname
-     * @return normalized nickname string (empty if null)
-     */
-    public static String normalize(String s) {
+    /** Normalize nickname: trim + lowercase. */
+    private static String normalize(String s) {
         return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
     }
 
     /**
-     * Submits a score for a given nickname.
-     * <ul>
-     *   <li>If the nickname does not exist yet, creates a new score entry.</li>
-     *   <li>If it exists and the new score is higher, updates it.</li>
-     *   <li>If the score is not higher, keeps the existing score unchanged.</li>
-     * </ul>
+     * Submit a score for a nickname:
+     * - Creates new entry if not exists.
+     * - Updates only if the new score is higher.
      *
-     * @param nicknameRaw raw nickname string
-     * @param score       score value (may be negative)
-     * @return the new/updated {@link ScoreEntry} if improved, or the existing entry otherwise
+     * @param nicknameRaw raw nickname
+     * @param score       score value (can be negative)
+     * @return stored {@link ScoreEntry} (new or existing)
      * @throws IllegalArgumentException if nickname is empty after normalization
      */
     public synchronized ScoreEntry submit(String nicknameRaw, int score) {
-        final String nick = normalize(nicknameRaw);
+        String nick = normalize(nicknameRaw);
         if (nick.isEmpty()) throw new IllegalArgumentException("Nickname required");
 
         ScoreEntry existing = bestByNickname.get(nick);
         if (existing == null || score > existing.getScore()) {
             ScoreEntry updated = new ScoreEntry(nick, score, Instant.now());
             bestByNickname.put(nick, updated);
-            saveToDisk();
+            repo.saveBestByNickname(bestByNickname);
             return updated;
-        } else {
-            return existing; // unchanged (not improved)
         }
+        return existing;
     }
 
     /**
-     * Retrieves the top-N scores.
-     * <p>
-     * Sorted by score descending, then by submission time ascending.
-     *
-     * @param limit maximum number of scores to return
-     * @return list of top {@link ScoreEntry} objects
+     * Top-N scores, sorted by score desc, then time asc.
+     * @param limit max number of rows
      */
     public List<ScoreEntry> top(int limit) {
         int lim = Math.max(0, limit);
@@ -87,11 +72,7 @@ public class ScoreService {
                 .toList();
     }
 
-    /**
-     * Returns all scores, sorted by score descending and submission time ascending.
-     *
-     * @return list of all {@link ScoreEntry} objects
-     */
+    /** All scores, sorted by score desc, then time asc. */
     public List<ScoreEntry> all() {
         return bestByNickname.values().stream()
                 .sorted(Comparator.comparingInt(ScoreEntry::getScore).reversed()
@@ -99,58 +80,9 @@ public class ScoreService {
                 .toList();
     }
 
-    /**
-     * Clears all scores from memory and disk.
-     */
+    /** Clear all scores (memory + persistence). */
     public synchronized void clearAll() {
         bestByNickname.clear();
-        saveToDisk();
-    }
-
-    // ================== Persistence ==================
-
-    /**
-     * Loads scores map from disk (if file exists).
-     * <p>
-     * If the file is missing or corrupted, starts with an empty map.
-     */
-    @SuppressWarnings("unchecked")
-    private void loadFromDisk() {
-        File f = new File(FILE);
-        if (!f.exists()) return;
-        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(f))) {
-            Object obj = ois.readObject();
-            if (obj instanceof Map<?, ?> map) {
-                bestByNickname.clear();
-                map.forEach((k, v) -> {
-                    if (k instanceof String && v instanceof ScoreEntry se) {
-                        bestByNickname.put((String) k, se);
-                    }
-                });
-            }
-        } catch (Exception ignored) {
-            // if corrupted, ignore and start fresh
-        }
-    }
-
-    /**
-     * Persists the in-memory scores map to disk via serialization.
-     * <p>
-     * Creates parent directories if necessary.
-     */
-    private void saveToDisk() {
-        try {
-            File f = new File(FILE);
-            File parent = f.getParentFile();
-            if (parent != null && !parent.exists()) {
-                if (!parent.mkdirs() && !parent.exists()) {
-                    throw new IOException("Could not create directory: " + parent.getAbsolutePath());
-                }
-            }
-            try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(f))) {
-                oos.writeObject(bestByNickname);
-            }
-        } catch (IOException ignored) {
-        }
+        repo.saveBestByNickname(bestByNickname);
     }
 }

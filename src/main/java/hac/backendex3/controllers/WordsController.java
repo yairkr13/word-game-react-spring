@@ -13,15 +13,12 @@ import java.util.stream.Collectors;
 
 /**
  * REST controller for managing words and categories in the game.
- * <p>
  * Endpoints:
- * <ul>
- *   <li><b>GET</b>    {@code /api/words/random?category=X} — Returns a random word in a given category</li>
- *   <li><b>GET</b>    {@code /api/words?category=X} — Lists all words+hint for the category</li>
- *   <li><b>GET</b>    {@code /api/words/counts} — Returns category → word-count map</li>
- *   <li><b>POST</b>   {@code /api/words} — Adds a new word (requires hint and category)</li>
- *   <li><b>DELETE</b> {@code /api/words/{category}/{word}} — Deletes a word by category and word</li>
- * </ul>
+ *  - GET    /api/words/random?category=X
+ *  - GET    /api/words?category=X
+ *  - GET    /api/words/counts
+ *  - POST   /api/words
+ *  - DELETE /api/words/{category}/{word}
  */
 @RestController
 @RequestMapping("/api")
@@ -30,28 +27,17 @@ public class WordsController {
     private final WordService wordService;
     private final CategoryService categoryService;
 
-    /**
-     * Constructs the controller with required services.
-     *
-     * @param wordService     word management service
-     * @param categoryService category management service
-     */
     @Autowired
     public WordsController(WordService wordService, CategoryService categoryService) {
         this.wordService = wordService;
         this.categoryService = categoryService;
     }
 
-    /**
-     * Returns a random word entry from a given category.
-     *
-     * @param category category to select from
-     * @return 200 OK with map {category, word, hint} if found,
-     *         or 404 NOT_FOUND with {"error":"NO_WORDS_IN_CATEGORY"} if empty
-     */
+    /** Returns a random word entry from a given category (case-insensitive). */
     @GetMapping("/words/random")
     public ResponseEntity<?> random(@RequestParam String category) {
-        WordEntry w = wordService.getRandomWordByCategory(category);
+        String norm = normalizeCategory(category);
+        WordEntry w = wordService.getRandomWordByCategory(norm);
         if (w == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "NO_WORDS_IN_CATEGORY"));
@@ -63,93 +49,82 @@ public class WordsController {
         ));
     }
 
-    /**
-     * Lists all words (and their hints) belonging to a category.
-     *
-     * @param category category name
-     * @return 200 OK with array of {word, hint} maps (empty if none)
-     */
+    /** Lists all words (and their hints) for a category (case-insensitive). */
     @GetMapping("/words")
     public ResponseEntity<List<Map<String, String>>> listByCategory(@RequestParam String category) {
-        List<WordEntry> all = wordService.getAllWords();
-        List<Map<String, String>> items = all.stream()
-                .filter(e -> category.equalsIgnoreCase(e.getCategory()))
-                .map(e -> Map.of("word", e.getWord(), "hint", e.getHint()))
-                .collect(Collectors.toList());
+        String norm = normalizeCategory(category);
+        List<Map<String, String>> items = wordService.getAllWords().stream()
+                .filter(e -> norm.equalsIgnoreCase(e.getCategory()))
+                .map(e -> Map.of(
+                        "word", Optional.ofNullable(e.getWord()).orElse(""),
+                        "hint", Optional.ofNullable(e.getHint()).orElse("")
+                ))
+                .toList(); // Java 16+
         return ResponseEntity.ok(items);
     }
 
-    /**
-     * Returns the number of words per category.
-     *
-     * @return 200 OK with a map {category → count}
-     */
+    /** Returns {category -> count}. */
     @GetMapping("/words/counts")
     public ResponseEntity<Map<String, Long>> getCounts() {
-        List<WordEntry> all = wordService.getAllWords();
-        Map<String, Long> counts = all.stream()
-                .collect(Collectors.groupingBy(WordEntry::getCategory, Collectors.counting()));
+        Map<String, Long> counts = wordService.getAllWords().stream()
+                .collect(Collectors.groupingBy(
+                        e -> Optional.ofNullable(e.getCategory()).orElse(""),
+                        Collectors.counting()
+                ));
         return ResponseEntity.ok(counts);
     }
 
     /**
-     * Adds a new word to the repository.
-     * <p>
+     * Adds a new word.
      * Rules:
-     * <ul>
-     *   <li>{@code hint} must not be blank</li>
-     *   <li>{@code category} is required (will be added to categories list)</li>
-     *   <li>Duplicate words (same category+word) are rejected</li>
-     * </ul>
-     *
-     * @param entry the {@link WordEntry} to add
-     * @return
-     * <ul>
-     *   <li>201 CREATED if successfully added</li>
-     *   <li>400 BAD_REQUEST if missing hint</li>
-     *   <li>409 CONFLICT if duplicate/invalid</li>
-     * </ul>
+     *  - hint must not be blank
+     *  - category required (will be added to category list if valid)
+     *  - duplicate (same category+word) rejected
      */
     @PostMapping("/words")
     public ResponseEntity<?> addWord(@Valid @RequestBody WordEntry entry) {
-        try {
-            if (entry.getHint() == null || entry.getHint().isBlank()) {
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                        .body(Map.of("error", "HINT_REQUIRED"));
-            }
+        // Quick input guards for null/blank hint
+        if (entry.getHint() == null || entry.getHint().isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "HINT_REQUIRED"));
+        }
 
-            if (entry.getCategory() != null && !entry.getCategory().isBlank()) {
-                categoryService.add(entry.getCategory());
+        // Normalize inputs (category lower, word upper) before persisting
+        if (entry.getCategory() != null) {
+            entry.setCategory(normalizeCategory(entry.getCategory()));
+        }
+        if (entry.getWord() != null) {
+            entry.setWord(entry.getWord().trim().toUpperCase(Locale.ROOT));
+        }
+
+        // Ensure category exists (validated) in categories service
+        if (entry.getCategory() != null && !entry.getCategory().isBlank()) {
+            boolean okCat = categoryService.addValidated(entry.getCategory());
+            // if invalid category by service policy
+            if (!okCat && !categoryService.isValidName(entry.getCategory())) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("error", "INVALID_CATEGORY_NAME"));
             }
-            boolean ok = wordService.addWord(entry);
-            if (!ok) {
-                return ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body(Map.of("error", "DUPLICATE_OR_INVALID"));
-            }
-            return ResponseEntity.status(HttpStatus.CREATED).build();
-        } catch (IllegalArgumentException ex) {
+        }
+
+        boolean ok = wordService.addWord(entry);
+        if (!ok) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("error", "DUPLICATE_OR_INVALID"));
         }
+        return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
-    /**
-     * Deletes a word by category and word value.
-     *
-     * @param category category name
-     * @param word     word value
-     * @return
-     * <ul>
-     *   <li>204 NO_CONTENT if successfully deleted</li>
-     *   <li>404 NOT_FOUND with {"error":"WORD_NOT_FOUND"} if no such word</li>
-     * </ul>
-     */
+    /** Deletes a word by {category,word}. */
     @DeleteMapping("/words/{category}/{word}")
     public ResponseEntity<?> deleteByCategoryAndWord(@PathVariable String category,
                                                      @PathVariable String word) {
+        String normCat = normalizeCategory(category);
+        String normWord = word == null ? "" : word.trim();
+
         Optional<WordEntry> match = wordService.getAllWords().stream()
-                .filter(e -> category.equalsIgnoreCase(e.getCategory())
-                        && word.equalsIgnoreCase(e.getWord()))
+                .filter(e -> normCat.equalsIgnoreCase(e.getCategory())
+                        && normWord.equalsIgnoreCase(e.getWord()))
                 .findFirst();
 
         if (match.isEmpty()) {
@@ -163,5 +138,9 @@ public class WordsController {
                     .body(Map.of("error", "WORD_NOT_FOUND"));
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private static String normalizeCategory(String s) {
+        return s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
     }
 }

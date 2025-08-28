@@ -127,6 +127,8 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
                 <form className="row g-2 mb-3" onSubmit={addWord} autoComplete="off">
                     <div className="col-sm-5">
                         <input
+                            id="word-input"
+                            name="word"
                             className="form-control"
                             placeholder="Word"
                             value={form.word}
@@ -136,6 +138,8 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
                     </div>
                     <div className="col-sm-5">
                         <input
+                            id="hint-input"
+                            name="hint"
                             className="form-control"
                             placeholder="Hint (required)"
                             value={form.hint}

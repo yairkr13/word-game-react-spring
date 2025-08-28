@@ -6,39 +6,26 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Data class representing a single score entry in the leaderboard.
- * <p>
- * Implements {@link Serializable} for persistence.
- * Equality is defined only by {@code nickname} (case-insensitive identity handled externally).
+ * Data class representing a single leaderboard row.
+ * Serializable for file-based persistence.
  */
 public class ScoreEntry implements Serializable {
-    @Serial
-    private static final long serialVersionUID = 1L;
+    @Serial private static final long serialVersionUID = 1L;
 
-    /** Player nickname (stored in lowercase, treated as case-insensitive). */
+    /** Nickname (identity key, stored lowercase in the service). */
     private String nickname;
 
-    /** Score value for the player. */
+    /** Best score for this nickname (can be negative). */
     private int score;
 
-    /** Timestamp of when the score was submitted or last updated. */
+    /** When this score was set/updated. */
     private Instant submittedAt;
 
-    /**
-     * No-args constructor.
-     * <p>
-     * Required for serialization and frameworks.
-     */
+    /** No-args ctor for (de)serialization frameworks. */
     @SuppressWarnings("unused")
     public ScoreEntry() {}
 
-    /**
-     * Constructs a score entry with all fields.
-     *
-     * @param nickname    player's nickname
-     * @param score       score value
-     * @param submittedAt submission/update timestamp
-     */
+
     public ScoreEntry(String nickname, int score, Instant submittedAt) {
         this.nickname = nickname;
         this.score = score;
@@ -49,40 +36,19 @@ public class ScoreEntry implements Serializable {
     public void setNickname(String nickname) { this.nickname = nickname; }
 
     public int getScore() { return score; }
-
-    /**
-     * Setter for deserialization frameworks.
-     *
-     * @param score new score value
-     */
-    @SuppressWarnings("unused")
     public void setScore(int score) { this.score = score; }
 
     public Instant getSubmittedAt() { return submittedAt; }
 
-    /**
-     * Setter for deserialization frameworks.
-     *
-     * @param submittedAt timestamp of submission/update
-     */
     @SuppressWarnings("unused")
-    public void setSubmittedAt(Instant submittedAt) { this.submittedAt = submittedAt; }
+    public void setSubmittedAt(Instant submittedAt) {
+        this.submittedAt = submittedAt;
+    }
 
-    /**
-     * Equality is based only on {@code nickname}.
-     *
-     * @param o other object
-     * @return true if nicknames are equal
-     */
-    @Override
-    public boolean equals(Object o) {
+    @Override public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof ScoreEntry that)) return false;
         return Objects.equals(nickname, that.nickname);
     }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(nickname);
-    }
+    @Override public int hashCode() { return Objects.hash(nickname); }
 }

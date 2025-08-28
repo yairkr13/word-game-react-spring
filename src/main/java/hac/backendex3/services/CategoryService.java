@@ -3,71 +3,59 @@ package hac.backendex3.services;
 import hac.backendex3.repositories.CategoryRepository;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.List;
 
 /**
  * Service class for category management.
- * <p>
- * Wraps {@link CategoryRepository} and provides business-level operations:
- * <ul>
- *   <li>Retrieve all categories (sorted alphabetically)</li>
- *   <li>Add new categories with validation</li>
- *   <li>Remove categories with validation</li>
- *   <li>Clear all categories</li>
- * </ul>
+ * Wraps {@link CategoryRepository} and centralizes validation policy.
  */
 @Service
 public class CategoryService {
 
+    private static final String NAME_RX = "^[a-z]{2,20}$";
+
     private final CategoryRepository repo;
 
-    /**
-     * Constructs a new CategoryService.
-     *
-     * @param repo underlying repository used for storage
-     */
     public CategoryService(CategoryRepository repo) {
         this.repo = repo;
     }
 
-    /**
-     * Returns all categories sorted alphabetically.
-     *
-     * @return sorted list of category names (never null)
-     */
+    /** Returns all categories sorted alphabetically. */
     public List<String> getAll() {
         return repo.getAll().stream().sorted().toList();
     }
 
-    /**
-     * Adds a new category if the name is valid.
-     * <p>
-     * Validation: must not be {@code null} or blank after trimming.
-     *
-     * @param name category name
-     * @return true if added successfully, false if invalid or already existed
-     */
-    public boolean add(String name) {
-        if (name == null || name.trim().isEmpty()) return false;
-        return repo.add(name);
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
+    public boolean isValidName(String name) {
+        if (name == null) return false;
+        String n = name.trim().toLowerCase();
+        return n.matches(NAME_RX);
     }
 
     /**
-     * Removes a category by name.
-     * <p>
-     * Validation: must not be {@code null} or blank after trimming.
-     *
-     * @param name category name
-     * @return true if removed successfully, false if invalid or not found
+     * Preferred API: validates then adds.
+     * @return true if added; false if invalid or already exists
      */
+    public boolean addValidated(String name) {
+        if (!isValidName(name)) return false;
+        return repo.add(name); // repo normalizes
+    }
+
+    /**
+     * Backward-compatible API: delegates to addValidated to avoid duplication.
+     * If יש שימושים קיימים בקוד שקוראים ל-add – הם יקבלו את אותה התנהגות.
+     */
+    public boolean add(String name) {
+        return addValidated(name);
+    }
+
+    /** Removes a category by name. */
     public boolean remove(String name) {
-        if (name == null || name.trim().isEmpty()) return false;
         return repo.remove(name);
     }
 
-    /**
-     * Clears all categories.
-     */
+    /** Clears all categories. */
+    @SuppressWarnings("unused")
     public void clearAll() {
         repo.clearAll();
     }
