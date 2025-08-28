@@ -11,6 +11,18 @@ import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * REST controller for managing words and categories in the game.
+ * <p>
+ * Endpoints:
+ * <ul>
+ *   <li><b>GET</b>    {@code /api/words/random?category=X} — Returns a random word in a given category</li>
+ *   <li><b>GET</b>    {@code /api/words?category=X} — Lists all words+hint for the category</li>
+ *   <li><b>GET</b>    {@code /api/words/counts} — Returns category → word-count map</li>
+ *   <li><b>POST</b>   {@code /api/words} — Adds a new word (requires hint and category)</li>
+ *   <li><b>DELETE</b> {@code /api/words/{category}/{word}} — Deletes a word by category and word</li>
+ * </ul>
+ */
 @RestController
 @RequestMapping("/api")
 public class WordsController {
@@ -18,15 +30,25 @@ public class WordsController {
     private final WordService wordService;
     private final CategoryService categoryService;
 
+    /**
+     * Constructs the controller with required services.
+     *
+     * @param wordService     word management service
+     * @param categoryService category management service
+     */
     @Autowired
     public WordsController(WordService wordService, CategoryService categoryService) {
         this.wordService = wordService;
         this.categoryService = categoryService;
     }
 
-    // ============ Words only ============
-
-    /** Random word by category; 404 if none */
+    /**
+     * Returns a random word entry from a given category.
+     *
+     * @param category category to select from
+     * @return 200 OK with map {category, word, hint} if found,
+     *         or 404 NOT_FOUND with {"error":"NO_WORDS_IN_CATEGORY"} if empty
+     */
     @GetMapping("/words/random")
     public ResponseEntity<?> random(@RequestParam String category) {
         WordEntry w = wordService.getRandomWordByCategory(category);
@@ -41,7 +63,12 @@ public class WordsController {
         ));
     }
 
-    /** List words (word,hint) by category; returns [] when empty */
+    /**
+     * Lists all words (and their hints) belonging to a category.
+     *
+     * @param category category name
+     * @return 200 OK with array of {word, hint} maps (empty if none)
+     */
     @GetMapping("/words")
     public ResponseEntity<List<Map<String, String>>> listByCategory(@RequestParam String category) {
         List<WordEntry> all = wordService.getAllWords();
@@ -52,7 +79,11 @@ public class WordsController {
         return ResponseEntity.ok(items);
     }
 
-    /** Map: category -> count */
+    /**
+     * Returns the number of words per category.
+     *
+     * @return 200 OK with a map {category → count}
+     */
     @GetMapping("/words/counts")
     public ResponseEntity<Map<String, Long>> getCounts() {
         List<WordEntry> all = wordService.getAllWords();
@@ -61,11 +92,27 @@ public class WordsController {
         return ResponseEntity.ok(counts);
     }
 
-    /** Add word; returns 201 or 409 */
+    /**
+     * Adds a new word to the repository.
+     * <p>
+     * Rules:
+     * <ul>
+     *   <li>{@code hint} must not be blank</li>
+     *   <li>{@code category} is required (will be added to categories list)</li>
+     *   <li>Duplicate words (same category+word) are rejected</li>
+     * </ul>
+     *
+     * @param entry the {@link WordEntry} to add
+     * @return
+     * <ul>
+     *   <li>201 CREATED if successfully added</li>
+     *   <li>400 BAD_REQUEST if missing hint</li>
+     *   <li>409 CONFLICT if duplicate/invalid</li>
+     * </ul>
+     */
     @PostMapping("/words")
     public ResponseEntity<?> addWord(@Valid @RequestBody WordEntry entry) {
         try {
-            // ✅ חדש: אם אין hint -> 400
             if (entry.getHint() == null || entry.getHint().isBlank()) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                         .body(Map.of("error", "HINT_REQUIRED"));
@@ -86,7 +133,17 @@ public class WordsController {
         }
     }
 
-    /** Delete word by category+word; 204 or 404 */
+    /**
+     * Deletes a word by category and word value.
+     *
+     * @param category category name
+     * @param word     word value
+     * @return
+     * <ul>
+     *   <li>204 NO_CONTENT if successfully deleted</li>
+     *   <li>404 NOT_FOUND with {"error":"WORD_NOT_FOUND"} if no such word</li>
+     * </ul>
+     */
     @DeleteMapping("/words/{category}/{word}")
     public ResponseEntity<?> deleteByCategoryAndWord(@PathVariable String category,
                                                      @PathVariable String word) {

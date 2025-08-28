@@ -12,27 +12,60 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
+/**
+ * REST controller for managing game scores (leaderboard).
+ * <p>
+ * Endpoints:
+ * <ul>
+ *   <li><b>GET</b>    {@code /api/scores?limit=N} — Returns the top N scores</li>
+ *   <li><b>POST</b>   {@code /api/scores} — Submits a new score for a nickname</li>
+ *   <li><b>DELETE</b> {@code /api/scores} — Clears all scores (for testing/admin use)</li>
+ * </ul>
+ */
 @RestController
 @RequestMapping("/api")
 public class ScoresController {
 
     private final ScoreService scoreService;
 
+    /**
+     * Constructor with dependency injection.
+     *
+     * @param scoreService service providing score management logic
+     */
     public ScoresController(ScoreService scoreService) {
         this.scoreService = scoreService;
     }
 
-    // GET /api/scores?limit=10  → Top N
+    /**
+     * Retrieves the top N scores.
+     *
+     * @param limit maximum number of scores to return (default 10)
+     * @return list of {@link ScoreEntry} objects sorted by score
+     */
     @GetMapping("/scores")
     public List<ScoreEntry> getScores(
             @RequestParam(name = "limit", required = false, defaultValue = "10") int limit) {
         return scoreService.top(limit);
     }
 
-    // POST /api/scores  { nickname, score }
+    /**
+     * Submits a score for a given nickname.
+     * <p>
+     * If the nickname already exists, the score will be updated only if the new score
+     * is higher. Negative scores are allowed.
+     *
+     * @param body validated request containing nickname and score
+     * @return 201 CREATED with response body containing:
+     * <ul>
+     *   <li>{@code nickname} — player's nickname</li>
+     *   <li>{@code score} — final stored score</li>
+     *   <li>{@code improved} — whether the score improved compared to previous</li>
+     *   <li>{@code submittedAt} — timestamp of submission</li>
+     * </ul>
+     */
     @PostMapping("/scores")
     public ResponseEntity<Map<String, Object>> submit(@Valid @RequestBody SubmitScoreRequest body) {
-        // ניקוד שלילי מותר — לא מקלמפים
         int finalScore = body.score;
 
         Optional<ScoreEntry> before = scoreService.all().stream()
@@ -50,14 +83,23 @@ public class ScoresController {
         return ResponseEntity.status(HttpStatus.CREATED).body(resp);
     }
 
-    // DELETE /api/scores → איפוס (נוח לבדיקות)
+    /**
+     * Clears all scores.
+     * <p>
+     * Intended for testing or administrative use.
+     *
+     * @return 204 NO_CONTENT on success
+     */
     @DeleteMapping("/scores")
     public ResponseEntity<Void> clearScores() {
         scoreService.clearAll();
         return ResponseEntity.noContent().build();
     }
 
-    // ===== DTO + ולידציות קלט =====
+    /**
+     * DTO for score submission request.
+     * Includes validation constraints for nickname.
+     */
     public static class SubmitScoreRequest {
         @NotBlank
         @Size(min = 2, max = 20)
@@ -65,10 +107,18 @@ public class ScoresController {
                 message = "Nickname must start with a letter and contain only letters, digits or underscore")
         public String nickname;
 
-        // מאפשרים ניקוד שלילי — בלי @Min(0)
+        /** Score value to submit (negative values are allowed). */
         public int score;
 
+        /** Default constructor for deserialization. */
         public SubmitScoreRequest() {}
+
+        /**
+         * Constructs a new submission request.
+         *
+         * @param nickname nickname of the player
+         * @param score    score value (can be negative)
+         */
         public SubmitScoreRequest(String nickname, int score) {
             this.nickname = nickname;
             this.score = score;

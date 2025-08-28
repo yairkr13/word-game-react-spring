@@ -8,12 +8,32 @@ import java.io.ObjectOutputStream;
 import java.util.*;
 
 /**
- * Simple program to initialize words.ser with some categories & words.
- * Writes to: src/main/java/hac/backendex3/tools/words.ser
+ * Utility program for initializing the words data file.
+ * <p>
+ * Creates {@code words.ser} with a set of predefined categories and sample words.
+ * This is mainly intended for development/demo purposes to ensure that the
+ * application starts with some usable data.
+ * <p>
+ * Output file: {@code src/main/java/hac/backendex3/tools/words.ser}
  */
 public class WordInit {
+
+    /** Path to the serialized store file. */
     private static final String STORE_FILE = "src/main/java/hac/backendex3/tools/words.ser";
 
+    /**
+     * Entry point for the initializer program.
+     * <p>
+     * Behavior:
+     * <ul>
+     *   <li>Builds a {@code Map<String, List<WordEntry>>} with categories and words</li>
+     *   <li>Ensures parent directories exist</li>
+     *   <li>Serializes the map into {@link #STORE_FILE}</li>
+     *   <li>Prints success or error messages to stdout/stderr</li>
+     * </ul>
+     *
+     * @param args CLI arguments (not used)
+     */
     public static void main(String[] args) {
         try {
             // Prepare sample data (>= 10 words total)
@@ -34,7 +54,7 @@ public class WordInit {
 
             data.put("names", Arrays.asList(
                     new WordEntry("names", "DANA", "Female name"),
-                    new WordEntry("names", "ADAM", "Biblical name"),
+                    new WordEntry("names", "ORYAH", "Female name with light"),
                     new WordEntry("names", "YAIR", "Israeli name")
             ));
 
