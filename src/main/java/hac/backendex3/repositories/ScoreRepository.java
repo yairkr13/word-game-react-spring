@@ -15,7 +15,7 @@ import java.util.Map;
 public class ScoreRepository {
 
     /** Serialized file path (keep stable across runs). */
-    private static final String FILE = "src/main/java/hac/backendex3/data/scores.ser";
+    private static final String FILE = "scores.ser";
 
     /**
      * Loads the whole map from disk.
@@ -50,7 +50,6 @@ public class ScoreRepository {
         try {
             FileIO.writeObject(new File(FILE), (Serializable) map);
         } catch (IOException e) {
-            // עדיף לא לבלוע חריגות; לכל הפחות לוג
             // e.printStackTrace();
         }
     }
