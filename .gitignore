@@ -14,8 +14,6 @@ target/
 .sts4-cache
 
 ### IntelliJ IDEA ###
-# נאפשר לדחוף את .idea, אבל נתעלם מהקבצים האישיים בתוכה
-# כל קונפיגורציות הרצה ישמרו תחת .idea/runConfigurations/ וייכנסו לגיט
 .idea/**/workspace.xml
 .idea/**/shelf/
 .idea/**/httpRequests/
@@ -37,3 +35,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Node / React ###
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+/frontend/build/
+/frontend/node_modules/
