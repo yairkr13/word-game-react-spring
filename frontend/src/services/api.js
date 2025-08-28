@@ -46,33 +46,39 @@ function toFriendly(err, res) {
  * - Throws on !ok with an Error that includes `.friendly` and `.status`
  */
 async function request(path, opts = {}) {
-    try {
-        const res = await fetch(BASE + path, {
-            headers: { "Content-Type": "application/json" },
-            ...opts,
-        });
-
-        if (!res.ok) {
-            const raw = await res.text().catch(() => "");
-            const parsed = tryParseJson(raw);
-            const err = new Error(parsed?.error || `HTTP ${res.status}`);
-            err.response = res;
-            err.status = res.status;
-            err.friendly = toFriendly(err, res);
-            throw err;
+    // מנסים לבצע fetch, ואם יש שגיאת רשת—ממירים לשגיאה "עשירה" וזורקים מופע חדש
+    const res = await fetch(BASE + path, {
+        headers: { "Content-Type": "application/json" },
+        ...opts,
+    }).catch((orig) => {
+        const err = new Error((orig && orig.message) || "Network error");
+        // שדות עזר אם קיימים
+        if (orig && typeof orig === "object") {
+            if (orig.response) err.response = orig.response;
+            if (orig.status) err.status = orig.status;
         }
+        err.friendly = toFriendly(orig, (orig && orig.response) || null);
+        throw err; // ← זורקים מופע חדש, לא את השגיאה שנתפסה
+    });
 
-        if (res.status === 204) return null;
-
-        const ct = (res.headers.get("content-type") || "").toLowerCase();
-        if (!ct.includes("application/json")) return null;
-
-        const text = await res.text().catch(() => "");
-        return text ? tryParseJson(text) ?? null : null;
-    } catch (e) {
-        if (!e.friendly) e.friendly = toFriendly(e, e?.response ?? null);
-        throw e;
+    // סטטוס לא תקין → נבנה שגיאה עשירה ונזרוק
+    if (!res.ok) {
+        const raw = await res.text().catch(() => "");
+        const parsed = tryParseJson(raw);
+        const err = new Error((parsed && parsed.error) || `HTTP ${res.status}`);
+        err.response = res;
+        err.status = res.status;
+        err.friendly = toFriendly(err, res);
+        throw err;
     }
+
+    if (res.status === 204) return null;
+
+    const ct = (res.headers.get("content-type") || "").toLowerCase();
+    if (!ct.includes("application/json")) return null;
+
+    const text = await res.text().catch(() => "");
+    return text ? (tryParseJson(text) ?? null) : null;
 }
 
 /* ------------------------------ API -------------------------------- */

@@ -20,11 +20,6 @@ export const toastBus = {
         this.listeners.forEach((fn) => fn({ msg, variant, ms }));
     },
 
-    /** Optional: manual clear from anywhere */
-    clearAll() {
-        this.listeners.forEach((fn) => fn({ __clear: true }));
-    },
-
     // ✅ Shortcuts קריאים
     success(msg, ms = 3500) { this.show(msg, "success", ms); },
     error(msg, ms = 3500)   { this.show(msg, "danger",  ms); },
@@ -38,9 +33,12 @@ export default function ToastCenter() {
     const timersRef = useRef(new Map()); // id -> timeoutId
     const mountedRef = useRef(false);
 
-    // Dedup (merge identical messages arriving within this window)
+
     const DEDUP_MS = 1500;
-    const lastShownRef = useRef({ msg: "", variant: "", ts: 0, id: null });
+
+    const lastShownRef = useRef(/** @type {{ msg: string, variant: string, ts: number, id: number|null }} */
+        ({ msg: "", variant: "", ts: 0, id: null }));
+
 
     const location = useLocation(); // watch for route changes
 
@@ -65,9 +63,13 @@ export default function ToastCenter() {
     useEffect(() => {
         mountedRef.current = true;
 
+        /**
+         * @typedef {{ msg?: string, variant?: string, ms?: number, __clear?: boolean }} ToastPayload
+         */
+        /** @type {(payload: ToastPayload) => void} */
         const onShow = (payload) => {
             // global clear command (used when route changes, or toastBus.clearAll())
-            if (payload?.__clear) {
+            if (payload && payload['__clear']) {
                 for (const [, tid] of timersRef.current) clearTimeout(tid);
                 timersRef.current.clear();
                 lastShownRef.current = { msg: "", variant: "", ts: 0, id: null };
@@ -75,12 +77,11 @@ export default function ToastCenter() {
                 return;
             }
 
-            const { msg, variant, ms } = payload;
+            const { msg = "", variant = "info", ms = 3500 } = payload || {};
             const now = Date.now();
             const last = lastShownRef.current;
 
             setToasts((prev) => {
-                // Try merge with an existing identical toast
                 const matchIdx = prev.findIndex((t) => t.msg === msg && t.variant === variant);
 
                 if (matchIdx !== -1 && now - last.ts < DEDUP_MS) {
@@ -93,7 +94,6 @@ export default function ToastCenter() {
                     return next;
                 }
 
-                // Otherwise create a new toast
                 const id = ++idRef.current;
                 const next = [...prev, { id, msg, variant, ms, count: 1 }];
                 startTimer(id, ms);

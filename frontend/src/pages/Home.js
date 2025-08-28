@@ -50,8 +50,8 @@ export default function Home() {
     }, [selected]);
 
     useEffect(() => {
-        loadAll();
-    }, [loadAll]);
+        void loadAll();
+        }, [loadAll]);
 
     function startGame(e) {
         e?.preventDefault?.();

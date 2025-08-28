@@ -14,7 +14,6 @@ export default function Admin() {
         deleteCategory,
         bumpWordsVersion,
         serverAvailable,
-        errorMsg,
         reload,
         markServerDown,  // ← חדש
     } = useCategories();

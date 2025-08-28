@@ -65,10 +65,9 @@ export default function Game() {
     }, [nickname, score]);
 
     useEffect(() => {
-        // Only run when the game is NOT playing anymore, and only once
         if (status === "playing" || submittedRef.current) return;
 
-        submittedRef.current = true; // prevent duplicate submits (e.g., StrictMode/rehydration)
+        submittedRef.current = true;
         const doSubmit = async () => {
             try {
                 await api.submitScore(nickname, score, { silent: true });
@@ -77,7 +76,6 @@ export default function Game() {
                 toastBus.show("Your score was saved. 🎉", "success");
             } catch {
                 setScoreSaved(false);
-                // keep a pending copy locally for a manual retry anytime:
                 try {
                     localStorage.setItem(PENDING_KEY, JSON.stringify({ nickname, score, ts: Date.now() }));
                 } catch {/* ignore */}
@@ -87,7 +85,7 @@ export default function Game() {
                 );
             }
         };
-        doSubmit();
+        void doSubmit();
     }, [status, nickname, score, clearPendingIfMatch]);
 
     // Manual retry handler

@@ -52,7 +52,7 @@ export function useCategories() {
     }, [selected]);
 
     useEffect(() => {
-        refreshCategoriesAndCounts();
+        void refreshCategoriesAndCounts(); // מבהיר במפורש שמתעלמים מה-Promise
     }, [refreshCategoriesAndCounts]);
 
     // Any time words change, refresh counts/categories
@@ -62,12 +62,11 @@ export function useCategories() {
         })();
     }, [wordsVersion, refreshCategoriesAndCounts]);
 
-    /** Add a new category; returns { ok, error? } (no toasts here). */
     async function addCategory(nameRaw) {
         const name = (nameRaw || "").trim().toLowerCase();
 
         if (name.length < 2 || name.length > 20 || !AZ.test(name)) {
-            return { ok: false, error: "Category name must be 2–20 letters (A–Z)." };
+            return { ok: false, error: "Category name must be 2-20 letters (A-Z)." };
         }
 
         try {
@@ -86,7 +85,6 @@ export function useCategories() {
         }
     }
 
-    /** Delete a category; returns { ok, error? } (no toasts here). */
     async function deleteCategory(cat) {
         try {
             await api.deleteCategory(cat);

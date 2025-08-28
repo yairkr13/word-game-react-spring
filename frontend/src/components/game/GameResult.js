@@ -34,7 +34,6 @@ export default function GameResult({ status, secretWord, score }) {
                     <div className="d-flex align-items-center gap-3">
                         <div className="badge text-bg-success fs-6">Score {Number(score || 0)}</div>
                         <div className="d-flex gap-2">
-                            {/* 👇 שינוי: במקום Home נעבור ל-Leaderboard */}
                             <Link to="/leaderboard" className="btn btn-outline-secondary btn-sm">
                                 Leaderboard
                             </Link>

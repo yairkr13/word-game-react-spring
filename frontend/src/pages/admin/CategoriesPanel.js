@@ -22,22 +22,29 @@ export default function CategoriesPanel({
         e.preventDefault();
 
         const raw = (newCategory || "").trim().toLowerCase();
+
         if (raw.length === 0) {
-                        toastBus.show("Category name is required.", "warning");
-                        return;
-                    }
-                if (raw.length < 3 || raw.length > 20) {
-                        toastBus.show("Category must be 3–20 letters.", "warning");
-                        return;
-                    }
-                if (!AZ.test(raw)) {
-                        toastBus.show("Category must contain English letters only (A–Z).", "warning");
-                        return;
-                    }
+            toastBus.warning("Category name is required.");
+            return;
+        }
+        if (raw.length < 2 || raw.length > 20) {
+            toastBus.warning("Category must be 2-20 letters.");
+            return;
+        }
+        if (!AZ.test(raw)) {
+            toastBus.warning("Category must contain English letters only (A-Z).");
+            return;
+        }
+
         try {
             setIsAdding(true);
             const res = await onAddCategory(raw);
-            if (res?.ok) setNewCategory("");
+            if (res?.ok) {
+                toastBus.success("Category created successfully");
+                setNewCategory("");
+            } else {
+                toastBus.error(res?.error || "Failed to create category");
+            }
         } finally {
             setIsAdding(false);
         }
@@ -46,11 +53,20 @@ export default function CategoriesPanel({
     async function handleDelete(cat) {
         try {
             setDeletingCategory(cat);
-            await onDeleteCategory(cat);
+            const res = await onDeleteCategory(cat);
+            // אם onDeleteCategory לא מחזיר אובייקט, פשוט נציג הצלחה
+            if (!res || res.ok !== false) {
+                toastBus.success(`Category "${cat}" deleted`);
+            } else {
+                toastBus.error(res.error || `Failed to delete "${cat}"`);
+            }
+        } catch (e) {
+            toastBus.error(`Failed to delete "${cat}"`);
         } finally {
             setDeletingCategory(null);
         }
     }
+
 
     return (
         <div className="card border-0 shadow-sm rounded-4 h-100">

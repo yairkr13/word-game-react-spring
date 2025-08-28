@@ -1,5 +1,5 @@
 import React, { useId } from "react";
-import Keyboard from "./Keyboard"; // <- חשוב
+import Keyboard from "./Keyboard"; // כן בשימוש
 
 export default function GuessPanel({
                                        revealed,
@@ -63,7 +63,6 @@ export default function GuessPanel({
 
                 <form className="row g-2 justify-content-center" onSubmit={handleSubmit}>
                     <div className="col-auto">
-                        {/* label חבוי כדי לקשר ל-input ולסגור אזהרות נגישות */}
                         <label htmlFor={guessId} className="form-label visually-hidden">
                             Guess
                         </label>
@@ -103,10 +102,10 @@ export default function GuessPanel({
                 </form>
 
                 <Keyboard
-                    disabled={status !== "playing"}
-                    onLetter={onLetter}
-                    guessedLetters={guessedLetters || []}
-                    wrongLetters={wrongLetters || []}
+                          disabled={status !== "playing"}
+                          onLetter={onLetter}
+                          guessedLetters={new Set(guessedLetters || [])}
+                          wrongLetters={new Set(wrongLetters || [])}
                 />
             </div>
         </div>

@@ -37,7 +37,8 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
     }, [selected, onServerDown]);
 
     useEffect(() => {
-        loadWords();
+        // ה־Promise לא מנוהל בכוונה → מסמנים זאת עם void
+        void loadWords();
     }, [loadWords]);
 
     const addWord = async (ev) => {
@@ -60,7 +61,10 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
         try {
             await api.addWord(selected, w, h);
             toastBus.success("Word added");
+
+            // מעדכנים אובייקט ישירות (לא updater function) כדי למנוע רעש טיפוסים
             setForm({ word: "", hint: "" });
+
             await loadWords();
             onWordsChanged?.();
         } catch (e) {
@@ -115,7 +119,7 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
                             className="form-control"
                             placeholder="Word"
                             value={form.word}
-                            onChange={(e) => setForm((f) => ({ ...f, word: e.target.value }))}
+                            onChange={(e) => setForm({ ...form, word: e.target.value })}
                             maxLength={32}
                         />
                     </div>
@@ -124,7 +128,7 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
                             className="form-control"
                             placeholder="Hint (required)"
                             value={form.hint}
-                            onChange={(e) => setForm((f) => ({ ...f, hint: e.target.value }))}
+                            onChange={(e) => setForm({ ...form, hint: e.target.value })}
                             maxLength={64}
                         />
                     </div>
