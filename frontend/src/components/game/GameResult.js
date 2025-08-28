@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 /**
  * GameResult
  * props:
- *  - status: "playing" | "won" | "lost" (כרגע בשימוש "won")
+ *  - status: "playing" | "won" | "lost"
  *  - secretWord: המילה שנמצאה
  *  - score: ניקוד סופי
  */
@@ -34,10 +34,10 @@ export default function GameResult({ status, secretWord, score }) {
                     <div className="d-flex align-items-center gap-3">
                         <div className="badge text-bg-success fs-6">Score {Number(score || 0)}</div>
                         <div className="d-flex gap-2">
-                            <Link to="/" className="btn btn-outline-secondary btn-sm">
-                                Home
+                            {/* 👇 שינוי: במקום Home נעבור ל-Leaderboard */}
+                            <Link to="/leaderboard" className="btn btn-outline-secondary btn-sm">
+                                Leaderboard
                             </Link>
-                            {/* קישורים אופציונליים: אפשר להוסיף Start new round לפי ה־UX שלך */}
                         </div>
                     </div>
                 </div>

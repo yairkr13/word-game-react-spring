@@ -133,11 +133,6 @@ export default function Game() {
                                 </button>
                             </div>
                         )}
-                        {scoreSaved === true && (
-                            <div className="alert alert-success mt-3" role="alert">
-                                Score saved successfully.
-                            </div>
-                        )}
                     </>
                 )}
             </div>
