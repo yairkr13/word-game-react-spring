@@ -13,11 +13,11 @@ export default function Home() {
     const catId = useId();
 
     const [nickname, setNickname] = useState("");
-    const [categories, setCategories] = useState([]);   // ["animals", ...]
-    const [counts, setCounts] = useState({});           // { animals: 3, ... }
+    const [categories, setCategories] = useState([]); // ["animals", ...]
+    const [counts, setCounts] = useState(null);       // { animals: 3, ... } | null (loading/not loaded)
     const [selected, setSelected] = useState("");
-    const [serverAvailable, setServerAvailable] = useState(true); // track server status
-    const [loading, setLoading] = useState(false);                 // for Retry / initial load
+    const [serverAvailable, setServerAvailable] = useState(true);
+    const [loading, setLoading] = useState(false);
 
     // Clear nickname when Home is loaded
     useEffect(() => {
@@ -40,17 +40,22 @@ export default function Home() {
             if (selected && !arr.includes(selected)) setSelected("");
             setServerAvailable(true);
         } catch {
+            // Server down / fetch failed
             setServerAvailable(false);
-            // no toast here – inline alert handles the message
+            setCategories([]);
+            setCounts(null);
         } finally {
             setLoading(false);
         }
     }, [selected]);
 
-    useEffect(() => { loadAll(); }, [loadAll]);
+    useEffect(() => {
+        loadAll();
+    }, [loadAll]);
 
     function startGame(e) {
         e?.preventDefault?.();
+
         if (!serverAvailable) {
             toastBus.show("Cannot start the game because the server is unavailable.", "danger");
             return;
@@ -65,7 +70,7 @@ export default function Home() {
             toastBus.show("Please choose a category.", "warning");
             return;
         }
-        if ((counts[selected] || 0) === 0) {
+        if ((counts?.[selected] || 0) === 0) {
             toastBus.show("Chosen category has no words yet.", "warning");
             return;
         }
@@ -79,7 +84,7 @@ export default function Home() {
         serverAvailable &&
         Boolean(nickname.trim()) &&
         Boolean(selected) &&
-        (counts[selected] || 0) > 0;
+        (counts?.[selected] || 0) > 0;
 
     return (
         <div className="container py-4">
@@ -144,15 +149,24 @@ export default function Home() {
                                         aria-describedby={`${catId}-help`}
                                         disabled={!serverAvailable || loading}
                                     >
-                                        <option value="">Choose...</option>
-                                        {categories.map((c) => {
-                                            const count = counts[c] || 0;
-                                            return (
-                                                <option key={c} value={c} disabled={count === 0}>
-                                                    {c} {count === 0 ? "(0 words)" : `(${count})`}
-                                                </option>
-                                            );
-                                        })}
+                                        {/* מצב טעינה / אין קטגוריות / יש קטגוריות */}
+                                        {loading ? (
+                                            <option value="">Loading…</option>
+                                        ) : categories.length === 0 ? (
+                                            <option value="">No categories</option>
+                                        ) : (
+                                            <>
+                                                <option value="">Choose...</option>
+                                                {categories.map((c) => {
+                                                    const count = counts?.[c] ?? 0;
+                                                    return (
+                                                        <option key={c} value={c} disabled={count === 0}>
+                                                            {c} {count === 0 ? "(0 words)" : `(${count})`}
+                                                        </option>
+                                                    );
+                                                })}
+                                            </>
+                                        )}
                                     </select>
                                     <div id={`${catId}-help`} className="form-text">
                                         Categories with 0 words are disabled.

@@ -9,6 +9,8 @@ import GameResult from "../components/game/GameResult";
 import useQuery from "../hooks/useQuery";
 import { api } from "../services/api";
 
+const PENDING_KEY = "pendingScore";
+
 export default function Game() {
     const query = useQuery();
     const navigate = useNavigate();
@@ -45,11 +47,22 @@ export default function Game() {
 
     /* ---------------- Save score at end-of-game ----------------
        - We attempt to submit the score once, when status turns from "playing" to another state.
-       - If the server is unavailable, we show a friendly, context-specific toast and inline banner.
-       - We pass { silent:true } so api.request() won't also toast a generic error.
+       - If the server is unavailable, we show an inline banner with "Try again".
+       - We also stash a pending copy locally for later retry.
     ------------------------------------------------------------- */
     const submittedRef = useRef(false);
     const [scoreSaved, setScoreSaved] = useState(null); // null = unknown, true/false = saved/failed
+
+    const clearPendingIfMatch = useCallback(() => {
+        try {
+            const raw = localStorage.getItem(PENDING_KEY);
+            if (!raw) return;
+            const p = JSON.parse(raw);
+            if (p && p.nickname === nickname && Number(p.score) === Number(score)) {
+                localStorage.removeItem(PENDING_KEY);
+            }
+        } catch {/* ignore */}
+    }, [nickname, score]);
 
     useEffect(() => {
         // Only run when the game is NOT playing anymore, and only once
@@ -60,34 +73,35 @@ export default function Game() {
             try {
                 await api.submitScore(nickname, score, { silent: true });
                 setScoreSaved(true);
+                clearPendingIfMatch();
                 toastBus.show("Your score was saved. 🎉", "success");
             } catch {
                 setScoreSaved(false);
+                // keep a pending copy locally for a manual retry anytime:
+                try {
+                    localStorage.setItem(PENDING_KEY, JSON.stringify({ nickname, score, ts: Date.now() }));
+                } catch {/* ignore */}
                 toastBus.show(
                     "Could not save your score because the server is unavailable. You can try again later.",
                     "danger"
                 );
-                // Optional: keep a pending copy locally for a manual retry in the future:
-                // localStorage.setItem("pendingScore", JSON.stringify({ nickname, score, ts: Date.now() }));
             }
         };
         doSubmit();
-    }, [status, nickname, score]);
+    }, [status, nickname, score, clearPendingIfMatch]);
 
-    // Optional manual retry handler (attach to a button if you want)
+    // Manual retry handler
     const retrySave = useCallback(async () => {
         try {
             await api.submitScore(nickname, score, { silent: true });
             setScoreSaved(true);
+            clearPendingIfMatch();
             toastBus.show("Your score was saved. 🎉", "success");
         } catch {
             setScoreSaved(false);
-            toastBus.show(
-                "Still couldn't save your score. The server seems down.",
-                "danger"
-            );
+            toastBus.show("Still couldn't save your score. The server seems down.", "danger");
         }
-    }, [nickname, score]);
+    }, [nickname, score, clearPendingIfMatch]);
 
     return (
         <div className="row g-3">
@@ -124,12 +138,14 @@ export default function Game() {
                             score={score}
                         />
 
-                        {/* Inline banner to make it obvious if saving failed */}
+                        {/* Inline banner only if saving failed */}
                         {scoreSaved === false && (
                             <div className="alert alert-danger mt-3 d-flex align-items-center" role="alert">
-                                <span className="me-2">We couldn't save your score now (server is down). Please try again later.</span>
+                                <span className="me-2">
+                                    We couldn't save your score (server seems down).
+                                </span>
                                 <button className="btn btn-outline-light btn-sm ms-auto" onClick={retrySave}>
-                                    Retry save
+                                    Try again
                                 </button>
                             </div>
                         )}
