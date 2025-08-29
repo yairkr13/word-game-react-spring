@@ -84,30 +84,25 @@ It writes **`words.ser`** with at least 10 entries so the game can start.
 
 ---
 
-## 🧮 Scoring (exact method used by the game)
-We compute a score based on **time**, **attempts**, and **hints**:
+## 🧮 Scoring (as implemented in the game)
 
-Let
-- `T` = elapsed time in seconds until the round ends
-- `A` = number of wrong letter guesses (or unsuccessful full-word guesses)
-- `H` = number of hints used (0 or more)
+The score is built up **live during the game** based on the player’s actions:
 
-Constants (tweakable in the frontend game logic – see `useGameEngine.js`):
-- `BASE = 1000`
-- `ATTEMPT_PENALTY = 25` per wrong attempt
-- `HINT_PENALTY = 150` per hint
-- `TIME_WEIGHT = 2`
+- ✨ **Correct letter guess** → **+10** points *(for each newly revealed letter)*
+- ❌ **Wrong letter guess** → **−5** points
+- 📝 **Correct full-word guess** → **+30** points
+- 🚫 **Wrong full-word guess** *(or invalid length)* → **-10** points
+- 💡 **Hint used** → **-15** points *(only once per round)*
+- 🏆 **Win bonus** → **+max(0, 100 − T)**  
+  *(T = elapsed seconds, faster wins = higher bonus)*
 
-**Formula:**
-```
-raw = BASE - (A * ATTEMPT_PENALTY) - (H * HINT_PENALTY) + max(0, TIME_WEIGHT * max(0, 300 - T))
-score = max(0, Math.round(raw))
-```
-- Faster finishes (smaller `T`) receive a higher bonus (capped at 300s).
-- More attempts or hints reduce the score.
-- The score is never negative.
+---
 
-The final score is submitted to the backend and inserted into the **leaderboard**.
+🔹 **Key notes**
+- Score always starts at **0**.
+- Points are **added or subtracted immediately** as the game progresses.
+- A **time-based bonus** is granted only upon victory.
+- At the end of a round, the final score is automatically **submitted to the backend** and recorded in the **leaderboard**.
 
 ---
 
