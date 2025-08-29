@@ -221,7 +221,7 @@ export default function Leaderboard() {
                         role="status"
                         aria-live="polite"
                     >
-                        No players yet — play a round and claim the top spot!
+                        No players yet - play a round and claim the top spot!
                     </div>
                 )}
 

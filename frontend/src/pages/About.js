@@ -63,10 +63,10 @@ export default function About() {
                     <div className="col-md-6">
                         <div className="card shadow-sm h-100">
                             <div className="card-body">
-                                <h2 className="h5 mb-3">Scoring — at a glance</h2>
+                                <h2 className="h5 mb-3">Scoring - at a glance</h2>
                                 <ul className="mb-3">
-                                    <li><strong>Time</strong> matters — faster = better.</li>
-                                    <li><strong>Attempts</strong> cost points — guess smart.</li>
+                                    <li><strong>Time</strong> matters - faster = better.</li>
+                                    <li><strong>Attempts</strong> cost points - guess smart.</li>
                                     <li><strong>Hint</strong> reduces your final score.</li>
                                 </ul>
                                 <div className="small text-muted">
@@ -112,7 +112,7 @@ export default function About() {
                                     <div className="fw-semibold mb-2">Frontend</div>
                                     <ul className="mb-0">
                                         <li>React + React Router</li>
-                                        <li>Bootstrap UI (no alerts — toasts for notifications)</li>
+                                        <li>Bootstrap UI (no alerts - toasts for notifications)</li>
                                         <li>State via hooks, modular components</li>
                                     </ul>
                                 </div>
@@ -158,7 +158,7 @@ export default function About() {
                                 </h2>
                                 <div id="faqTwoCollapse" className="accordion-collapse collapse" aria-labelledby="faqTwo" data-bs-parent="#aboutFaq">
                                     <div className="accordion-body">
-                                        Absolutely — return to <Link to="/" className="link-primary">Home</Link> to select a category and begin again,
+                                        Absolutely - return to <Link to="/" className="link-primary">Home</Link> to select a category and begin again,
                                         or jump to the <Link to="/leaderboard" className="link-primary">Leaderboard</Link> to see where you stand.
                                     </div>
                                 </div>
@@ -220,7 +220,7 @@ export default function About() {
                         <hr className="my-4" />
 
                         <p className="mb-0 text-muted small">
-                            This interface is fully responsive with Bootstrap. No <code>alert()</code> — notifications use a toast center.
+                            This interface is fully responsive with Bootstrap. No <code>alert()</code> - notifications use a toast center.
                         </p>
                     </div>
                 </section>

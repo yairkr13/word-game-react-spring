@@ -3,7 +3,7 @@ import React from "react";
 /**
  * GameHeader
  * Displays player/session metadata: nickname, category, elapsed time, attempts, and score.
- * Layout: two columns — left (player + category) and right (time/attempts/score).
+ * Layout: two columns - left (player + category) and right (time/attempts/score).
  *
  * @param {Object} props
  * @param {string} props.nickname - Current player's nickname.

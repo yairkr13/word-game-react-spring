@@ -99,7 +99,7 @@ export default function GuessPanel({
                             name="guess"
                             ref={inputRef}
                             className="form-control"
-                            placeholder={`English only — letter or ${secretWord?.length || 0}-letter word`}
+                            placeholder={`English only - letter or ${secretWord?.length || 0}-letter word`}
                             maxLength={32}
                             disabled={status !== "playing"}
                             onInput={allowEnglishOnly}

@@ -12,7 +12,7 @@ import java.util.Set;
  * Notes:
  * <ul>
  *   <li>Categories are stored in a {@link HashSet} and are unique, normalized (trimmed, lower-cased).</li>
- *   <li>No persistence is performed — the set is cleared on every application restart.</li>
+ *   <li>No persistence is performed - the set is cleared on every application restart.</li>
  *   <li>All operations are synchronized for thread safety.</li>
  * </ul>
  */

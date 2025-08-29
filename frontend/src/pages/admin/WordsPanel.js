@@ -173,7 +173,7 @@ export default function WordsPanel({ selected, onWordsChanged, onServerDown }) {
                             {words.map((w, i) => (
                                 <tr key={`${w.word}-${i}`}>
                                     <td>{w.word}</td>
-                                    <td className="text-muted">{w.hint || <em>—</em>}</td>
+                                    <td className="text-muted">{w.hint || <em>-</em>}</td>
                                     <td className="text-end">
                                         <button
                                             className="btn btn-outline-danger btn-sm"
