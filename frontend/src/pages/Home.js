@@ -108,9 +108,20 @@ export default function Home() {
                 <div className="col-12 col-lg-10">
                     <div className="card border-0 shadow-sm rounded-4">
                         <div className="card-body p-4 p-md-5 bg-light-subtle rounded-4">
-                            <div className="d-flex align-items-center mb-2">
-                                <span className="me-3" style={{ fontSize: 28 }}>🔤</span>
-                                <h3 className="m-0">Welcome to the Word Game</h3>
+                            <div className="d-flex align-items-center mb-2 my-1">
+                                <h2
+                                    className="fw-bold text-center mb-3"
+                                    style={{
+                                        color: "#333",
+                                        textShadow: "2px 2px 5px rgba(0,0,0,0.15)",
+                                        fontSize: "2rem",
+                                        letterSpacing: "0.4px"
+                                    }}
+                                >
+                                    Welcome to the Word Game
+                                </h2>
+
+
                             </div>
                             <div className="text-muted mb-4">
                                 Guess the word (mix of <em>Hangman</em> &amp; <em>Wordle</em>). Choose a category and start!

@@ -216,12 +216,6 @@ export default function About() {
                                 </div>
                             </div>
                         </div>
-
-                        <hr className="my-4" />
-
-                        <p className="mb-0 text-muted small">
-                            This interface is fully responsive with Bootstrap. No <code>alert()</code> - notifications use a toast center.
-                        </p>
                     </div>
                 </section>
             </div>

@@ -34,7 +34,14 @@ export default function AppNavbar() {
                     className="navbar-brand fw-semibold d-flex align-items-center gap-2"
                     to="/"
                 >
-                    🔤 <span>Word Game</span>
+                    <img
+                        src="/mylogo32.png"
+                        alt="Word Game Icon"
+                        width="32"
+                        height="32"
+                        className="d-inline-block align-text-top"
+                    />
+                    <span>The Word Game</span>
                 </NavLink>
 
                 <button
